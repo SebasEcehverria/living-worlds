@@ -154,7 +154,8 @@ The game server handles official quest acceptance.
           npcContext,
           gameSave.playerName,
           history,
-          playerMessage
+          playerMessage,
+          gameSave._id
         );
 
         source = 'qwen';

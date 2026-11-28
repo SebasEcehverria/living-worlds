@@ -1,6 +1,33 @@
 
 const mongoose = require('mongoose');
 
+const memorySchema = new mongoose.Schema(
+  {
+    eventKey: {
+      type: String,
+      required: true
+    },
+
+    content: {
+      type: String,
+      required: true
+    },
+
+    importance: {
+      type: Number,
+      default: 1,
+      min: 1,
+      max: 10
+    },
+
+    createdAt: {
+      type: Date,
+      default: Date.now
+    }
+  },
+  { _id: false }
+);
+
 const npcRelationshipSchema = new mongoose.Schema(
   {
     gameSaveId: {
@@ -22,24 +49,10 @@ const npcRelationshipSchema = new mongoose.Schema(
       max: 100
     },
 
-    memories: [{
-      content: {
-        type: String,
-        required: true
-      },
-
-      importance: {
-        type: Number,
-        default: 1,
-        min: 1,
-        max: 10
-      },
-
-      createdAt: {
-        type: Date,
-        default: Date.now
-      }
-    }],
+    memories: {
+      type: [memorySchema],
+      default: []
+    },
 
     lastInteraction: {
       type: Date,
@@ -51,7 +64,6 @@ const npcRelationshipSchema = new mongoose.Schema(
   }
 );
 
-// Each NPC has one relationship per saved game
 npcRelationshipSchema.index(
   { gameSaveId: 1, npcId: 1 },
   { unique: true }

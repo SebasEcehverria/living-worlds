@@ -34,6 +34,10 @@ app.get('/', (req, res) => {
   });
 });
 
+// Relationship route
+const relationshipRoutes = require('./routes/relationships');
+app.use('/api/relationships', relationshipRoutes);
+
 // Health check
 app.get('/api/health', (req, res) => {
   res.json({

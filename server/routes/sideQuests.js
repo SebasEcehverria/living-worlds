@@ -8,6 +8,10 @@ const Conversation = require('../models/Conversation');
 
 const router = express.Router();
 
+const {
+    awardTrustForEvent
+  } = require('../services/relationships');
+
 // GET all side quests for an adventure
 router.get('/:saveId', async (req, res) => {
   try {
@@ -175,6 +179,18 @@ router.post('/:saveId/missing_shipment/report',
       quest.completedAt = new Date();
 
       await quest.save();
+
+      await awardTrustForEvent({
+        gameSaveId: quest.gameSaveId,
+        npcId: quest.npcId,
+        eventKey: 'missing_shipment_completed',
+        memory:
+          'The player investigated your missing merchant shipment, ' +
+          'discovered evidence near the old mill, and returned ' +
+          'to report their findings. You are grateful for their help.',
+        trustChange: 15,
+        importance: 9
+      });
 
       res.json({
         message: 'The Missing Shipment quest is complete!',
