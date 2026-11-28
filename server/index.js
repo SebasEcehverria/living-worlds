@@ -2,6 +2,7 @@
 const express = require('express');
 const cors = require('cors');
 const mongoose = require('mongoose');
+
 require('dotenv').config();
 
 const app = express();
@@ -9,23 +10,21 @@ const PORT = process.env.PORT || 3000;
 
 // Middleware
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '20kb' }));
 
-// Game save routes
+// Import routes
 const saveRoutes = require('./routes/saves');
-app.use('/api/saves', saveRoutes);
-
-// NPC routes
 const npcRoutes = require('./routes/npcs');
-app.use('/api/npcs', npcRoutes);
-
-// Conversation routes
-const conversationRoutes = require('./routes/conversations');
-app.use('/api/conversations', conversationRoutes);
-
-// Item routes
 const itemRoutes = require('./routes/items');
+const conversationRoutes = require('./routes/conversations');
+const sideQuestRoutes = require('./routes/sideQuests');
+
+// Register routes
+app.use('/api/saves', saveRoutes);
+app.use('/api/npcs', npcRoutes);
 app.use('/api/items', itemRoutes);
+app.use('/api/conversations', conversationRoutes);
+app.use('/api/sidequests', sideQuestRoutes);
 
 // Home route
 app.get('/', (req, res) => {
@@ -48,7 +47,7 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// Connect to MongoDB before starting Express
+// Start Express after connecting to MongoDB
 async function startServer() {
   try {
     await mongoose.connect(process.env.MONGO_URI);
@@ -64,7 +63,11 @@ async function startServer() {
       console.log('=================================');
     });
   } catch (error) {
-    console.error('Failed to connect to MongoDB:', error.message);
+    console.error(
+      'Failed to connect to MongoDB:',
+      error.message
+    );
+
     process.exit(1);
   }
 }

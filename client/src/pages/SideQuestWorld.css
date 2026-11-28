@@ -1,0 +1,139 @@
+
+/* Side Quest Journal */
+
+.journal-sidequests {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+  }
+  
+  .journal-sidequest {
+    padding: 12px;
+    background: #101b14;
+    border: 1px solid #637052;
+    border-radius: 7px;
+  }
+  
+  .journal-sidequest h4 {
+    font-family: 'Cinzel', serif;
+    color: #d8b76b;
+    font-size: 13px;
+    margin: 0 0 10px;
+  }
+  
+  .journal-status {
+    display: inline-block;
+    padding: 4px 9px;
+    border-radius: 4px;
+    font-size: 10px;
+    text-transform: capitalize;
+    background: #344332;
+    color: #e8dfca;
+  }
+  
+  .journal-status.active {
+    background: #345f3d;
+    color: #bce9bd;
+  }
+  
+  .journal-status.completed {
+    background: #66552f;
+    color: #f2d88e;
+  }
+  
+  .journal-objectives {
+    margin-top: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    font-size: 11px;
+    line-height: 1.6;
+    color: #c3c8b8;
+  }
+  
+  /* Forest Road Location */
+  
+  .forest-road {
+    margin-top: 25px;
+    padding: 35px;
+    border: 1px solid #82956c;
+    border-radius: 12px;
+    text-align: center;
+  
+    background:
+      radial-gradient(
+        circle at 50% 0%,
+        #3c5940,
+        transparent 65%
+      ),
+      linear-gradient(135deg, #17281e, #111b15);
+  }
+  
+  .forest-road-art {
+    font-size: 52px;
+    margin-bottom: 20px;
+  }
+  
+  .forest-road h3 {
+    font-family: 'Cinzel', serif;
+    font-size: 25px;
+    color: #d8b76b;
+    margin: 12px 0 20px;
+  }
+  
+  .forest-road > p:not(.eyebrow) {
+    color: #c3c8b8;
+    line-height: 1.8;
+    max-width: 550px;
+    margin: 15px auto 25px;
+  }
+  
+  .forest-road button {
+    margin-top: 10px;
+  }
+  
+  .forest-hint {
+    font-size: 12px;
+    font-style: italic;
+    color: #aeb8a9;
+  }
+  
+  /* Evidence */
+  
+  .evidence-card {
+    max-width: 550px;
+    margin: 25px auto;
+    padding: 22px;
+    text-align: left;
+  
+    background: #0f1913;
+    border: 1px solid #b99a5188;
+    border-left: 4px solid #d8b76b;
+    border-radius: 6px;
+  }
+  
+  .evidence-card strong {
+    display: block;
+    font-family: 'Cinzel', serif;
+    color: #d8b76b;
+    margin-bottom: 12px;
+    font-size: 14px;
+  }
+  
+  .evidence-card p {
+    font-size: 13px;
+    color: #c3c8b8;
+    line-height: 1.8;
+    margin: 0;
+  }
+  
+  @media (max-width: 700px) {
+    .forest-road {
+      padding: 22px 15px;
+    }
+  
+    .forest-road-art {
+      font-size: 40px;
+    }
+  }
+  

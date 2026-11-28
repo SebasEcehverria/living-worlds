@@ -3,8 +3,9 @@ import { useEffect, useState } from 'react'
 import NPCChat from '../components/NPCChat'
 import './Village.css'
 import './Quest.css'
+import './SideQuestWorld.css'
 
-const objectives = {
+const mainObjectives = {
   meet_elden: 'Speak with Elden at the Ancient Library.',
   visit_garrick: 'Visit Garrick and obtain the Old Forest Map.',
   visit_lyra: 'Show Lyra the map at the Forest Gate.',
@@ -13,12 +14,22 @@ const objectives = {
   completed: 'The Whispering Forest has been completed!'
 }
 
+const mainSteps = [
+  'meet_elden',
+  'visit_garrick',
+  'visit_lyra',
+  'explore_shrine',
+  'return_to_elden',
+  'completed'
+]
+
 function Village({ gameSave, onReturnToMenu }) {
   const [npcs, setNpcs] = useState([])
   const [selectedNPC, setSelectedNPC] = useState(null)
 
   const [save, setSave] = useState(gameSave)
   const [inventory, setInventory] = useState([])
+  const [sideQuests, setSideQuests] = useState([])
 
   const [loading, setLoading] = useState(true)
   const [acting, setActing] = useState(false)
@@ -26,58 +37,106 @@ function Village({ gameSave, onReturnToMenu }) {
   const [error, setError] = useState('')
   const [notification, setNotification] = useState('')
 
-  // Load current player and NPC information
+  const saveId = gameSave._id
+
+  // Load all village data
+  const loadGame = async () => {
+    const [
+      npcResponse,
+      saveResponse,
+      inventoryResponse,
+      sideQuestResponse
+    ] = await Promise.all([
+      fetch('/api/npcs'),
+      fetch(`/api/saves/${saveId}`),
+      fetch(`/api/saves/${saveId}/inventory`),
+      fetch(`/api/sidequests/${saveId}`)
+    ])
+
+    if (
+      !npcResponse.ok ||
+      !saveResponse.ok ||
+      !inventoryResponse.ok ||
+      !sideQuestResponse.ok
+    ) {
+      throw new Error('Failed to load game data')
+    }
+
+    const [
+      npcData,
+      saveData,
+      inventoryData,
+      sideQuestData
+    ] = await Promise.all([
+      npcResponse.json(),
+      saveResponse.json(),
+      inventoryResponse.json(),
+      sideQuestResponse.json()
+    ])
+
+    setNpcs(npcData)
+    setSave(saveData)
+    setInventory(inventoryData.inventory || [])
+    setSideQuests(sideQuestData)
+  }
+
   useEffect(() => {
     let cancelled = false
 
-    const loadGame = async () => {
+    const initialize = async () => {
+      setLoading(true)
+
       try {
-        const [npcResponse, saveResponse, inventoryResponse] =
-          await Promise.all([
-            fetch('/api/npcs'),
-            fetch(`/api/saves/${gameSave._id}`),
-            fetch(`/api/saves/${gameSave._id}/inventory`)
-          ])
+        // Avoid setting state after an abandoned load
+        const [
+          npcResponse,
+          saveResponse,
+          inventoryResponse,
+          sideQuestResponse
+        ] = await Promise.all([
+          fetch('/api/npcs'),
+          fetch(`/api/saves/${saveId}`),
+          fetch(`/api/saves/${saveId}/inventory`),
+          fetch(`/api/sidequests/${saveId}`)
+        ])
 
         if (
           !npcResponse.ok ||
           !saveResponse.ok ||
-          !inventoryResponse.ok
+          !inventoryResponse.ok ||
+          !sideQuestResponse.ok
         ) {
-          throw new Error('Failed to load village data')
+          throw new Error('Could not load village data')
         }
 
-        const [npcData, saveData, inventoryData] =
-          await Promise.all([
-            npcResponse.json(),
-            saveResponse.json(),
-            inventoryResponse.json()
-          ])
+        const results = await Promise.all([
+          npcResponse.json(),
+          saveResponse.json(),
+          inventoryResponse.json(),
+          sideQuestResponse.json()
+        ])
 
         if (!cancelled) {
-          setNpcs(npcData)
-          setSave(saveData)
-          setInventory(inventoryData.inventory || [])
+          setNpcs(results[0])
+          setSave(results[1])
+          setInventory(results[2].inventory || [])
+          setSideQuests(results[3])
         }
       } catch (err) {
-        console.error(err)
-
-        if (!cancelled) {
-          setError('Could not load village data.')
-        }
+        if (!cancelled) setError(err.message)
       } finally {
         if (!cancelled) setLoading(false)
       }
     }
 
-    loadGame()
+    initialize()
 
     return () => {
       cancelled = true
     }
-  }, [gameSave._id])
+  }, [saveId])
 
-  // Determine quest stage, including older saves
+  // Main quest compatibility with older saves
   let questStep = save.questStep
 
   if (!questStep) {
@@ -94,7 +153,16 @@ function Village({ gameSave, onReturnToMenu }) {
     }
   }
 
-  // Perform a game-controlled quest action
+  const shipmentQuest = sideQuests.find(
+    quest => quest.questKey === 'missing_shipment'
+  )
+
+  const shipmentActive = shipmentQuest?.status === 'active'
+
+  const shipmentInvestigated =
+    shipmentQuest?.objectives?.[1]?.completed === true
+
+  // Main quest actions
   const performQuestAction = async (action) => {
     if (acting) return
 
@@ -104,7 +172,7 @@ function Village({ gameSave, onReturnToMenu }) {
 
     try {
       const response = await fetch(
-        `/api/saves/${gameSave._id}/quest/action`,
+        `/api/saves/${saveId}/quest/action`,
         {
           method: 'POST',
           headers: {
@@ -122,20 +190,61 @@ function Village({ gameSave, onReturnToMenu }) {
 
       setSave(data.gameSave)
       setInventory(data.gameSave.inventory || [])
-      setNotification(data.message)
       setSelectedNPC(null)
+      setNotification(data.message)
     } catch (err) {
-      console.error(err)
       setError(err.message)
     } finally {
       setActing(false)
     }
   }
 
+  // Side quest actions
+  const performSideQuestAction = async (action) => {
+    if (acting) return
+
+    setActing(true)
+    setError('')
+    setNotification('')
+
+    try {
+      const response = await fetch(
+        `/api/sidequests/${saveId}/missing_shipment/${action}`,
+        {
+          method: 'POST'
+        }
+      )
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Side quest action failed')
+      }
+
+      await loadGame()
+      setNotification(data.message)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setActing(false)
+    }
+  }
+
+  // Refresh side quests after closing an NPC conversation
+  const closeConversation = async () => {
+    setSelectedNPC(null)
+
+    try {
+      await loadGame()
+    } catch (err) {
+      setError('Could not refresh quest progress.')
+    }
+  }
+
   return (
     <div className="village-page">
 
-      {/* Header */}
+      {/* Village header */}
       <div className="village-header">
         <div>
           <p className="eyebrow">
@@ -157,13 +266,12 @@ function Village({ gameSave, onReturnToMenu }) {
         </button>
       </div>
 
+      {/* Notifications */}
       {notification && (
         <div className="quest-notification" role="status">
           ✦ {notification}
-          <button
-            onClick={() => setNotification('')}
-            aria-label="Dismiss notification"
-          >
+
+          <button onClick={() => setNotification('')}>
             ✕
           </button>
         </div>
@@ -172,10 +280,8 @@ function Village({ gameSave, onReturnToMenu }) {
       {error && (
         <div className="quest-error" role="alert">
           {error}
-          <button
-            onClick={() => setError('')}
-            aria-label="Dismiss error"
-          >
+
+          <button onClick={() => setError('')}>
             ✕
           </button>
         </div>
@@ -183,8 +289,9 @@ function Village({ gameSave, onReturnToMenu }) {
 
       <div className="game-layout">
 
-        {/* Village */}
+        {/* Main village */}
         <section className="village-main">
+
           <div className="village-intro">
             <span className="village-icon">🏰</span>
 
@@ -192,8 +299,8 @@ function Village({ gameSave, onReturnToMenu }) {
 
             <p>
               Cobblestone paths wind between timber-framed buildings.
-              Merchants prepare their stalls while travelers
-              gather near the village square.
+              Merchants prepare their stalls while travelers gather
+              near the village square.
             </p>
 
             <p>
@@ -202,13 +309,14 @@ function Village({ gameSave, onReturnToMenu }) {
             </p>
           </div>
 
+          {/* NPCs */}
           {loading ? (
             <div className="npc-loading">
-              Loading villagers...
+              Loading village...
             </div>
           ) : (
             <div className="npc-grid">
-              {npcs.map((npc) => (
+              {npcs.map(npc => (
                 <button
                   key={npc._id}
                   className="npc-card"
@@ -226,10 +334,7 @@ function Village({ gameSave, onReturnToMenu }) {
                     </span>
 
                     <h3>{npc.name}</h3>
-
-                    <p className="npc-title">
-                      {npc.title}
-                    </p>
+                    <p className="npc-title">{npc.title}</p>
 
                     <span className="npc-action">
                       Speak with {npc.name} →
@@ -240,30 +345,88 @@ function Village({ gameSave, onReturnToMenu }) {
             </div>
           )}
 
-          {/* Forest location */}
+          {/* Main quest shrine */}
           {questStep === 'explore_shrine' && (
             <div className="forest-location">
               <span className="forest-symbol">🌲</span>
 
-              <div>
-                <h3>The Abandoned Shrine</h3>
+              <h3>The Abandoned Shrine</h3>
 
-                <p>
-                  Following Lyra's directions, you discover
-                  an ancient shrine hidden among the trees.
-                  A mysterious blue light glows inside.
-                </p>
-              </div>
+              <p>
+                Following Lyra's directions, you discover
+                an ancient shrine hidden among the trees.
+                A mysterious blue light glows inside.
+              </p>
 
               <button
                 className="primary-button"
                 disabled={acting}
-                onClick={() => performQuestAction('collect_relic')}
+                onClick={() =>
+                  performQuestAction('collect_relic')
+                }
               >
                 🔮 Recover Ancient Relic
               </button>
             </div>
           )}
+
+          {/* Side quest forest road */}
+          {shipmentActive && (
+            <div className="forest-road">
+              <div className="forest-road-art">🌲 🛤️ 🌲</div>
+
+              <p className="eyebrow">SIDE QUEST LOCATION</p>
+              <h3>The Forest Road</h3>
+
+              {!shipmentInvestigated ? (
+                <>
+                  <p>
+                    An abandoned trade route stretches toward the
+                    old mill. Deep wagon tracks disappear into
+                    the surrounding forest.
+                  </p>
+
+                  <button
+                    className="primary-button"
+                    disabled={acting}
+                    onClick={() =>
+                      performSideQuestAction('investigate')
+                    }
+                  >
+                    🔍 Investigate the Road
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p>
+                    You've uncovered evidence near the old mill.
+                    Return to Garrick and explain what you found.
+                  </p>
+
+                  <div className="evidence-card">
+                    <strong>🔎 Discovered Evidence</strong>
+                    <p>{shipmentQuest.evidence}</p>
+                  </div>
+
+                  <button
+                    className="secondary-button"
+                    disabled={acting}
+                    onClick={() =>
+                      performSideQuestAction('report')
+                    }
+                  >
+                    📜 Report Findings to Garrick
+                  </button>
+
+                  <p className="forest-hint">
+                    You must first tell Garrick about the evidence
+                    in his conversation.
+                  </p>
+                </>
+              )}
+            </div>
+          )}
+
         </section>
 
         {/* Sidebar */}
@@ -284,9 +447,9 @@ function Village({ gameSave, onReturnToMenu }) {
             </p>
           </div>
 
-          {/* Quest */}
+          {/* Main quest */}
           <div className="sidebar-panel">
-            <h3>📜 Quest Journal</h3>
+            <h3>📜 Main Quest</h3>
 
             <div className="quest-name">
               The Whispering Forest
@@ -297,28 +460,13 @@ function Village({ gameSave, onReturnToMenu }) {
             </div>
 
             <p className="sidebar-description">
-              {objectives[questStep]}
+              {mainObjectives[questStep]}
             </p>
 
             <div className="quest-progress">
-              {[
-                'meet_elden',
-                'visit_garrick',
-                'visit_lyra',
-                'explore_shrine',
-                'return_to_elden'
-              ].map((step, index) => {
-                const allSteps = [
-                  'meet_elden',
-                  'visit_garrick',
-                  'visit_lyra',
-                  'explore_shrine',
-                  'return_to_elden',
-                  'completed'
-                ]
-
+              {mainSteps.slice(0, -1).map((step, index) => {
                 const complete =
-                  allSteps.indexOf(questStep) > index
+                  mainSteps.indexOf(questStep) > index
 
                 return (
                   <div
@@ -332,11 +480,47 @@ function Village({ gameSave, onReturnToMenu }) {
                     }
                   >
                     {complete ? '✓' : '○'}
-                    <span>{objectives[step]}</span>
+                    <span>{mainObjectives[step]}</span>
                   </div>
                 )
               })}
             </div>
+          </div>
+
+          {/* Side quests */}
+          <div className="sidebar-panel">
+            <h3>✦ Side Quests</h3>
+
+            {sideQuests.length === 0 ? (
+              <p className="sidebar-description">
+                No side quests discovered yet.
+                Talk to villagers to uncover new adventures.
+              </p>
+            ) : (
+              <div className="journal-sidequests">
+                {sideQuests.map(quest => (
+                  <div
+                    key={quest._id}
+                    className="journal-sidequest"
+                  >
+                    <h4>{quest.title}</h4>
+
+                    <span className={`journal-status ${quest.status}`}>
+                      {quest.status}
+                    </span>
+
+                    <div className="journal-objectives">
+                      {quest.objectives.map((objective, index) => (
+                        <div key={index}>
+                          {objective.completed ? '✓' : '○'}
+                          {' '}{objective.description}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Inventory */}
@@ -349,7 +533,7 @@ function Village({ gameSave, onReturnToMenu }) {
               </p>
             ) : (
               <div className="inventory-list">
-                {inventory.map((item) => (
+                {inventory.map(item => (
                   <div
                     key={item._id}
                     className="inventory-item"
@@ -377,17 +561,16 @@ function Village({ gameSave, onReturnToMenu }) {
         </aside>
       </div>
 
-      {/* AI NPC Chat */}
+      {/* AI NPC conversation */}
       {selectedNPC && (
         <NPCChat
           npc={selectedNPC}
           gameSaveId={save._id}
           questStep={questStep}
           onQuestAction={performQuestAction}
-          onClose={() => setSelectedNPC(null)}
+          onClose={closeConversation}
         />
       )}
-
     </div>
   )
 }

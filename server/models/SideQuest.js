@@ -1,6 +1,21 @@
 
 const mongoose = require('mongoose');
 
+const objectiveSchema = new mongoose.Schema(
+  {
+    description: {
+      type: String,
+      required: true
+    },
+
+    completed: {
+      type: Boolean,
+      default: false
+    }
+  },
+  { _id: false }
+);
+
 const sideQuestSchema = new mongoose.Schema(
   {
     gameSaveId: {
@@ -36,17 +51,26 @@ const sideQuestSchema = new mongoose.Schema(
       default: 'discovered'
     },
 
-    objectives: [{
-      description: {
-        type: String,
-        required: true
-      },
+    objectives: {
+      type: [objectiveSchema],
+      default: []
+    },
 
-      completed: {
-        type: Boolean,
-        default: false
-      }
-    }],
+    // Evidence discovered while investigating
+    evidence: {
+      type: String,
+      default: ''
+    },
+
+    investigatedAt: {
+      type: Date,
+      default: null
+    },
+
+    completedAt: {
+      type: Date,
+      default: null
+    },
 
     discoveredAt: {
       type: Date,
@@ -58,7 +82,6 @@ const sideQuestSchema = new mongoose.Schema(
   }
 );
 
-// One instance of each side quest per adventure
 sideQuestSchema.index(
   { gameSaveId: 1, questKey: 1 },
   { unique: true }
