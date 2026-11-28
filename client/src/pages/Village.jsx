@@ -4,6 +4,7 @@ import NPCChat from '../components/NPCChat'
 import './Village.css'
 import './Quest.css'
 import './SideQuestWorld.css'
+import RelationshipPanel from '../components/RelationshipPanel'
 
 const mainObjectives = {
   meet_elden: 'Speak with Elden at the Ancient Library.',
@@ -36,6 +37,7 @@ function Village({ gameSave, onReturnToMenu }) {
 
   const [error, setError] = useState('')
   const [notification, setNotification] = useState('')
+  const [relationshipRefreshKey, setRelationshipRefreshKey] = useState(0)
 
   const saveId = gameSave._id
 
@@ -233,11 +235,12 @@ function Village({ gameSave, onReturnToMenu }) {
   // Refresh side quests after closing an NPC conversation
   const closeConversation = async () => {
     setSelectedNPC(null)
-
+    setRelationshipRefreshKey(current => current + 1)
+  
     try {
       await loadGame()
     } catch (err) {
-      setError('Could not refresh quest progress.')
+      setError('Could not refresh game progress.')
     }
   }
 
@@ -560,6 +563,11 @@ function Village({ gameSave, onReturnToMenu }) {
 
         </aside>
       </div>
+
+      <RelationshipPanel
+        gameSaveId={save._id}
+        refreshKey={relationshipRefreshKey}
+      />
 
       {/* AI NPC conversation */}
       {selectedNPC && (
