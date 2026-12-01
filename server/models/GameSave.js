@@ -1,4 +1,3 @@
-
 const mongoose = require('mongoose');
 
 const gameSaveSchema = new mongoose.Schema(
@@ -11,16 +10,26 @@ const gameSaveSchema = new mongoose.Schema(
       maxlength: 30
     },
 
+    // Current world location.
+    // Older saves may still contain "village".
     location: {
       type: String,
       required: true,
-      default: 'village'
+      default: 'Village Square'
     },
 
-    inventory: [{
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'Item'
-    }],
+    // One-time discoveries earned through exploration.
+    discoveries: {
+      type: [String],
+      default: []
+    },
+
+    inventory: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Item'
+      }
+    ],
 
     questStatus: {
       type: String,
@@ -28,7 +37,6 @@ const gameSaveSchema = new mongoose.Schema(
       default: 'not_started'
     },
 
-    // Optional for compatibility with existing saves
     questStep: {
       type: String,
       enum: [
@@ -46,4 +54,7 @@ const gameSaveSchema = new mongoose.Schema(
   }
 );
 
-module.exports = mongoose.model('GameSave', gameSaveSchema);
+module.exports = mongoose.model(
+  'GameSave',
+  gameSaveSchema
+);

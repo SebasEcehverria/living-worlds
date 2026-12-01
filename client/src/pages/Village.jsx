@@ -10,57 +10,56 @@ import './WorldExploration.css'
 const LOCATIONS = [
   {
     id: 'Village Square',
-    name: 'Village Square',
     icon: '🏘️',
     subtitle: 'The Heart of Eldermere',
     description:
-      'The village square is alive with merchants, travelers, and townsfolk. ' +
-      'Cobblestone paths lead toward the trading post, ancient library, and forest gate.'
+      'Cobblestone paths surround a weathered fountain. ' +
+      'Villagers gather here to exchange news, trade goods, ' +
+      'and discuss the strange events beyond the forest.'
   },
   {
     id: 'Trading Post',
-    name: 'Trading Post',
     icon: '⚒️',
     subtitle: "Garrick's Trading Post",
     description:
-      'Wooden shelves overflow with supplies from distant settlements. ' +
-      'Garrick keeps his trading records behind a worn wooden counter.'
+      'Shelves of supplies line the walls of the trading post. ' +
+      'Merchant ledgers cover the counter, and travelers ' +
+      'occasionally stop to exchange rumors.'
   },
   {
     id: 'Ancient Library',
-    name: 'Ancient Library',
     icon: '📚',
     subtitle: 'The Hall of Forgotten Knowledge',
     description:
-      'Dusty manuscripts and ancient scrolls fill towering bookshelves. ' +
-      'An unusual warmth lingers among the oldest collections.'
+      'Ancient manuscripts and forgotten histories fill the library. ' +
+      'Elden spends his days studying the mysterious forces ' +
+      'that once protected Eldermere.'
   },
   {
     id: 'Forest Gate',
-    name: 'Forest Gate',
     icon: '🏹',
     subtitle: 'The Edge of the Whispering Forest',
     description:
-      'An ancient stone archway marks the boundary between Eldermere ' +
-      'and the wilderness. Moss-covered pillars bear markings worn by time.'
+      'A stone archway stands between the village and the forest. ' +
+      'Its moss-covered pillars bear the marks of a civilization ' +
+      'older than Eldermere.'
   },
   {
     id: 'Forest Road',
-    name: 'Forest Road',
     icon: '🌲',
     subtitle: 'The Abandoned Trade Route',
     description:
-      'An old road winds through the trees toward the mill and creek. ' +
-      'Deep wheel ruts disappear beneath fallen leaves.'
+      'An overgrown road winds between ancient trees. ' +
+      'The abandoned mill and a narrow creek lie farther ahead.'
   },
   {
     id: 'Abandoned Shrine',
-    name: 'Abandoned Shrine',
     icon: '🏚️',
     subtitle: 'The Forgotten Sanctuary',
     description:
-      'Hidden deep in the ancient forest, a crumbling shrine stands ' +
-      'beneath enormous trees. Strange magical energy fills the air.'
+      'The ruined sanctuary stands beneath enormous trees. ' +
+      'Ancient symbols cover its stonework, and a strange ' +
+      'magical presence lingers within.'
   }
 ]
 
@@ -89,9 +88,7 @@ const mainSteps = [
 ]
 
 function getQuestStep(save, inventory) {
-  if (save.questStep) {
-    return save.questStep
-  }
+  if (save.questStep) return save.questStep
 
   if (save.questStatus === 'completed') {
     return 'completed'
@@ -102,10 +99,24 @@ function getQuestStep(save, inventory) {
       item => item.name === 'Old Forest Map'
     )
 
-    return hasMap ? 'visit_lyra' : 'visit_garrick'
+    return hasMap
+      ? 'visit_lyra'
+      : 'visit_garrick'
   }
 
   return 'meet_elden'
+}
+
+async function parseResponse(response) {
+  const data = await response.json()
+
+  if (!response.ok) {
+    throw new Error(
+      data.error || 'Something went wrong.'
+    )
+  }
+
+  return data
 }
 
 function Village({ gameSave, onReturnToMenu }) {
@@ -116,7 +127,13 @@ function Village({ gameSave, onReturnToMenu }) {
   const [inventory, setInventory] = useState([])
   const [sideQuests, setSideQuests] = useState([])
 
-  const [location, setLocation] = useState('Village Square')
+  const [location, setLocation] = useState(
+    gameSave.location === 'village'
+      ? 'Village Square'
+      : gameSave.location || 'Village Square'
+  )
+
+  const [world, setWorld] = useState(null)
 
   const [loading, setLoading] = useState(true)
   const [acting, setActing] = useState(false)
@@ -140,6 +157,10 @@ function Village({ gameSave, onReturnToMenu }) {
     LOCATIONS.find(place => place.id === location) ||
     LOCATIONS[0]
 
+  const locationNPCs = npcs.filter(
+    npc => npc.location === location
+  )
+
   const shipmentQuest = sideQuests.find(
     quest => quest.questKey === 'missing_shipment'
   )
@@ -150,26 +171,40 @@ function Village({ gameSave, onReturnToMenu }) {
   const shipmentInvestigated =
     shipmentQuest?.objectives?.[1]?.completed === true
 
-  const generatedQuests = sideQuests.filter(
-    quest => quest.origin === 'generated'
-  )
-
-  const activeGeneratedQuests = generatedQuests.filter(
-    quest => quest.status === 'active'
+  const activeGeneratedQuests = sideQuests.filter(
+    quest =>
+      quest.origin === 'generated' &&
+      quest.status === 'active'
   )
 
   const locationQuests = activeGeneratedQuests.filter(
     quest => quest.investigationLocation === location
   )
 
-  const locationNPCs = npcs.filter(
-    npc => npc.location === location
-  )
+  const discoveries = world?.discoveries || []
+  const events = world?.events || []
 
-  const canVisitShrine =
+  const shrineUnlocked =
     questStep === 'explore_shrine' ||
     questStep === 'return_to_elden' ||
     questStep === 'completed'
+
+  // =====================================
+  // LOAD WORLD DATA
+  // =====================================
+
+  const loadWorld = async () => {
+    const response = await fetch(
+      `/api/world/${saveId}`
+    )
+
+    const data = await parseResponse(response)
+
+    setWorld(data)
+    setLocation(data.location)
+
+    return data
+  }
 
   // =====================================
   // LOAD GAME DATA
@@ -180,28 +215,21 @@ function Village({ gameSave, onReturnToMenu }) {
       fetch('/api/npcs'),
       fetch(`/api/saves/${saveId}`),
       fetch(`/api/saves/${saveId}/inventory`),
-      fetch(`/api/sidequests/${saveId}`)
+      fetch(`/api/sidequests/${saveId}`),
+      fetch(`/api/world/${saveId}`)
     ])
 
-    if (responses.some(response => !response.ok)) {
-      throw new Error(
-        'Failed to load game data.'
-      )
-    }
-
-    const [
-      npcData,
-      saveData,
-      inventoryData,
-      sideQuestData
-    ] = await Promise.all(
-      responses.map(response => response.json())
+    const results = await Promise.all(
+      responses.map(parseResponse)
     )
 
-    setNpcs(npcData)
-    setSave(saveData)
-    setInventory(inventoryData.inventory || [])
-    setSideQuests(sideQuestData)
+    setNpcs(results[0])
+    setSave(results[1])
+    setInventory(results[2].inventory || [])
+    setSideQuests(results[3])
+
+    setWorld(results[4])
+    setLocation(results[4].location)
   }
 
   useEffect(() => {
@@ -215,31 +243,31 @@ function Village({ gameSave, onReturnToMenu }) {
           fetch('/api/npcs'),
           fetch(`/api/saves/${saveId}`),
           fetch(`/api/saves/${saveId}/inventory`),
-          fetch(`/api/sidequests/${saveId}`)
+          fetch(`/api/sidequests/${saveId}`),
+          fetch(`/api/world/${saveId}`)
         ])
 
-        if (responses.some(response => !response.ok)) {
-          throw new Error(
-            'Could not load village data.'
-          )
-        }
-
         const results = await Promise.all(
-          responses.map(response => response.json())
+          responses.map(parseResponse)
         )
 
-        if (!cancelled) {
-          setNpcs(results[0])
-          setSave(results[1])
-          setInventory(results[2].inventory || [])
-          setSideQuests(results[3])
-        }
+        if (cancelled) return
+
+        setNpcs(results[0])
+        setSave(results[1])
+        setInventory(results[2].inventory || [])
+        setSideQuests(results[3])
+
+        setWorld(results[4])
+        setLocation(results[4].location)
       } catch (err) {
         if (!cancelled) {
           setError(err.message)
         }
       } finally {
-        if (!cancelled) setLoading(false)
+        if (!cancelled) {
+          setLoading(false)
+        }
       }
     }
 
@@ -251,42 +279,98 @@ function Village({ gameSave, onReturnToMenu }) {
   }, [saveId])
 
   // =====================================
-  // NAVIGATE BETWEEN LOCATIONS
+  // TRAVEL
   // =====================================
 
-  const travelTo = destination => {
-    if (
-      destination === 'Abandoned Shrine' &&
-      !canVisitShrine
-    ) {
-      setNotification(
-        'The path to the abandoned shrine is not yet known. Progress through the main quest to unlock it.'
-      )
-      return
-    }
+  const travelTo = async destination => {
+    if (acting || destination === location) return
 
-    if (acting) return
-
-    setLocation(destination)
-    setSelectedNPC(null)
+    setActing(true)
     setError('')
+    setNotification('')
 
-    const destinationData = LOCATIONS.find(
-      place => place.id === destination
-    )
+    try {
+      const response = await fetch(
+        `/api/world/${saveId}/travel`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            location: destination
+          })
+        }
+      )
 
-    setNotification(
-      `You arrive at ${destinationData?.name || destination}.`
-    )
+      const data = await parseResponse(response)
 
-    window.scrollTo({
-      top: 0,
-      behavior: 'smooth'
-    })
+      setLocation(data.location)
+      setSelectedNPC(null)
+
+      await loadWorld()
+
+      setNotification(data.message)
+
+      window.scrollTo({
+        top: 0,
+        behavior: 'smooth'
+      })
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setActing(false)
+    }
   }
 
   // =====================================
-  // MAIN QUEST ACTIONS
+  // ENVIRONMENTAL EXPLORATION
+  // =====================================
+
+  const investigateEvent = async event => {
+    if (acting || event.completed) return
+
+    setActing(true)
+    setError('')
+    setNotification('')
+
+    try {
+      const response = await fetch(
+        `/api/world/${saveId}/discover`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            eventKey: event.key
+          })
+        }
+      )
+
+      const data = await parseResponse(response)
+
+      await loadWorld()
+
+      setRelationshipRefreshKey(
+        current => current + 1
+      )
+
+      setNotification(
+        `${data.title}: ${data.discovery}` +
+        (data.trustAwarded
+          ? ' Your relationship with a villager has improved!'
+          : '')
+      )
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setActing(false)
+    }
+  }
+
+  // =====================================
+  // MAIN QUEST
   // =====================================
 
   const performQuestAction = async action => {
@@ -308,21 +392,13 @@ function Village({ gameSave, onReturnToMenu }) {
         }
       )
 
-      const data = await response.json()
-
-      if (!response.ok) {
-        throw new Error(
-          data.error || 'Quest action failed.'
-        )
-      }
-
-      setSave(data.gameSave)
-      setInventory(data.gameSave.inventory || [])
+      const data = await parseResponse(response)
 
       setSelectedNPC(null)
-      setNotification(data.message)
 
       await loadGame()
+
+      setNotification(data.message)
     } catch (err) {
       setError(err.message)
     } finally {
@@ -331,7 +407,7 @@ function Village({ gameSave, onReturnToMenu }) {
   }
 
   // =====================================
-  // SCRIPTED SIDE QUEST ACTIONS
+  // SCRIPTED SIDE QUEST
   // =====================================
 
   const performSideQuestAction = async action => {
@@ -349,15 +425,13 @@ function Village({ gameSave, onReturnToMenu }) {
         }
       )
 
-      const data = await response.json()
-
-      if (!response.ok) {
-        throw new Error(
-          data.error || 'Side quest action failed.'
-        )
-      }
+      const data = await parseResponse(response)
 
       await loadGame()
+
+      setRelationshipRefreshKey(
+        current => current + 1
+      )
 
       setNotification(data.message)
     } catch (err) {
@@ -368,7 +442,7 @@ function Village({ gameSave, onReturnToMenu }) {
   }
 
   // =====================================
-  // GENERATED QUEST ACTIONS
+  // GENERATED SIDE QUESTS
   // =====================================
 
   const performGeneratedAction = async (
@@ -377,13 +451,12 @@ function Village({ gameSave, onReturnToMenu }) {
   ) => {
     if (acting) return
 
-    // Investigation must happen at the correct place.
     if (
       action === 'investigate' &&
-      quest.investigationLocation !== location
+      location !== quest.investigationLocation
     ) {
       setError(
-        `You must visit ${quest.investigationLocation} first.`
+        `Travel to ${quest.investigationLocation} first.`
       )
       return
     }
@@ -400,13 +473,7 @@ function Village({ gameSave, onReturnToMenu }) {
         }
       )
 
-      const data = await response.json()
-
-      if (!response.ok) {
-        throw new Error(
-          data.error || 'Quest action failed.'
-        )
-      }
+      const data = await parseResponse(response)
 
       await loadGame()
 
@@ -414,15 +481,11 @@ function Village({ gameSave, onReturnToMenu }) {
         current => current + 1
       )
 
-      if (action === 'investigate') {
-        setNotification(
-          `New evidence discovered: ${data.evidence}`
-        )
-      } else {
-        setNotification(
-          `Quest completed: ${data.quest.title}!`
-        )
-      }
+      setNotification(
+        action === 'investigate'
+          ? `Evidence discovered: ${data.evidence}`
+          : `Quest completed: ${data.quest.title}!`
+      )
     } catch (err) {
       setError(err.message)
     } finally {
@@ -444,9 +507,7 @@ function Village({ gameSave, onReturnToMenu }) {
     try {
       await loadGame()
     } catch (err) {
-      setError(
-        'Could not refresh game progress.'
-      )
+      setError(err.message)
     }
   }
 
@@ -468,7 +529,7 @@ function Village({ gameSave, onReturnToMenu }) {
           <h1>The Talking Village</h1>
 
           <p className="village-subtitle">
-            Your adventure through Eldermere
+            Explore Eldermere. Discover its secrets.
           </p>
         </div>
 
@@ -480,7 +541,7 @@ function Village({ gameSave, onReturnToMenu }) {
         </button>
       </div>
 
-      {/* NOTIFICATIONS */}
+      {/* NOTIFICATION */}
 
       {notification && (
         <div
@@ -491,7 +552,6 @@ function Village({ gameSave, onReturnToMenu }) {
 
           <button
             onClick={() => setNotification('')}
-            aria-label="Dismiss notification"
           >
             ✕
           </button>
@@ -507,14 +567,13 @@ function Village({ gameSave, onReturnToMenu }) {
 
           <button
             onClick={() => setError('')}
-            aria-label="Dismiss error"
           >
             ✕
           </button>
         </div>
       )}
 
-      {/* WORLD NAVIGATION */}
+      {/* WORLD MAP */}
 
       <div className="world-navigation">
         <div className="world-navigation-heading">
@@ -527,15 +586,20 @@ function Village({ gameSave, onReturnToMenu }) {
           </div>
 
           <span className="world-location-count">
-            {LOCATIONS.length} Locations
+            {discoveries.length} Discoveries
           </span>
         </div>
 
         <div className="world-location-grid">
           {LOCATIONS.map(place => {
-            const locked =
-              place.id === 'Abandoned Shrine' &&
-              !canVisitShrine
+            const unlocked =
+              world?.locations?.find(
+                item => item.name === place.id
+              )?.unlocked ??
+              (
+                place.id !== 'Abandoned Shrine' ||
+                shrineUnlocked
+              )
 
             const active =
               location === place.id
@@ -551,11 +615,11 @@ function Village({ gameSave, onReturnToMenu }) {
               <button
                 key={place.id}
                 type="button"
-                disabled={locked || acting}
+                disabled={!unlocked || acting}
                 className={
                   active
                     ? 'world-location active'
-                    : locked
+                    : !unlocked
                     ? 'world-location locked'
                     : 'world-location'
                 }
@@ -566,16 +630,16 @@ function Village({ gameSave, onReturnToMenu }) {
                 </span>
 
                 <span className="world-location-name">
-                  {place.name}
+                  {place.id}
                 </span>
 
-                {locked && (
+                {!unlocked && (
                   <span className="world-location-marker">
                     🔒
                   </span>
                 )}
 
-                {hasQuest && !locked && (
+                {hasQuest && unlocked && (
                   <span className="world-location-marker quest-marker">
                     ✦
                   </span>
@@ -586,10 +650,9 @@ function Village({ gameSave, onReturnToMenu }) {
         </div>
       </div>
 
-      {/* MAIN GAME LAYOUT */}
+      {/* MAIN LAYOUT */}
 
       <div className="game-layout">
-
         <section className="village-main">
 
           {/* CURRENT LOCATION */}
@@ -603,12 +666,63 @@ function Village({ gameSave, onReturnToMenu }) {
               CURRENT LOCATION
             </p>
 
-            <h2>{currentLocation.name}</h2>
+            <h2>{location}</h2>
 
             <h3>{currentLocation.subtitle}</h3>
 
             <p>{currentLocation.description}</p>
           </div>
+
+          {/* ENVIRONMENTAL INTERACTIONS */}
+
+          {events.length > 0 && (
+            <div className="world-quest-encounter">
+              <p className="eyebrow">
+                🔍 EXPLORE YOUR SURROUNDINGS
+              </p>
+
+              <h3>Points of Interest</h3>
+
+              <p>
+                Examine your surroundings to discover
+                information about Eldermere.
+              </p>
+
+              <div className="world-interest-grid">
+                {events.map(event => (
+                  <div
+                    key={event.key}
+                    className={
+                      event.completed
+                        ? 'world-interest completed'
+                        : 'world-interest'
+                    }
+                  >
+                    <span className="world-interest-icon">
+                      {event.symbol}
+                    </span>
+
+                    <h4>{event.title}</h4>
+
+                    <p>{event.description}</p>
+
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      disabled={event.completed || acting}
+                      onClick={() =>
+                        investigateEvent(event)
+                      }
+                    >
+                      {event.completed
+                        ? '✓ Discovered'
+                        : '🔍 Investigate'}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* NPC ENCOUNTERS */}
 
@@ -655,13 +769,13 @@ function Village({ gameSave, onReturnToMenu }) {
           ) : (
             <div className="world-empty">
               <p>
-                No villagers are waiting here right now.
-                Explore the area or travel somewhere else.
+                No villagers are waiting here.
+                Explore the surroundings or travel onward.
               </p>
             </div>
           )}
 
-          {/* GENERATED QUEST INVESTIGATIONS */}
+          {/* GENERATED QUEST LOCATIONS */}
 
           {locationQuests.map(quest => {
             const investigated =
@@ -677,16 +791,14 @@ function Village({ gameSave, onReturnToMenu }) {
                 className="world-quest-encounter"
               >
                 <p className="eyebrow">
-                  ✨ AI-GENERATED ADVENTURE
+                  ✨ AI ADVENTURE
                 </p>
 
                 <h3>{quest.title}</h3>
-
                 <p>{quest.description}</p>
 
                 {!investigated ? (
                   <button
-                    type="button"
                     className="primary-button"
                     disabled={acting}
                     onClick={() =>
@@ -700,17 +812,16 @@ function Village({ gameSave, onReturnToMenu }) {
                   </button>
                 ) : (
                   <div className="world-clue">
-                    <h4>🔎 Discovered Evidence</h4>
+                    <h4>🔎 Quest Evidence</h4>
 
                     <p>{quest.evidence}</p>
 
                     <p>
                       Return to {questGiver?.name || 'the quest giver'}
-                      {' '}and explain what you found.
+                      {' '}to discuss your discovery.
                     </p>
 
                     <button
-                      type="button"
                       className="secondary-button"
                       disabled={acting}
                       onClick={() =>
@@ -720,7 +831,7 @@ function Village({ gameSave, onReturnToMenu }) {
                         )
                       }
                     >
-                      Return to {questGiver?.name || 'Quest Giver'} →
+                      Return to Quest Giver →
                     </button>
                   </div>
                 )}
@@ -748,20 +859,14 @@ function Village({ gameSave, onReturnToMenu }) {
 
               return (
                 <div
-                  className="world-quest-encounter"
                   key={`report-${quest._id}`}
+                  className="world-quest-encounter"
                 >
                   <p className="eyebrow">
                     QUEST READY TO REPORT
                   </p>
 
                   <h3>{quest.title}</h3>
-
-                  <p>
-                    You've discovered evidence.
-                    Discuss it with {questGiver?.name}
-                    {' '}before completing the quest.
-                  </p>
 
                   <div className="world-clue">
                     <p>{quest.evidence}</p>
@@ -790,11 +895,16 @@ function Village({ gameSave, onReturnToMenu }) {
                       📜 Complete Quest
                     </button>
                   </div>
+
+                  <p>
+                    Discuss your findings with the
+                    quest giver before completing.
+                  </p>
                 </div>
               )
             })}
 
-          {/* SCRIPTED MISSING SHIPMENT */}
+          {/* MISSING SHIPMENT */}
 
           {shipmentActive &&
             location === 'Forest Road' && (
@@ -803,18 +913,13 @@ function Village({ gameSave, onReturnToMenu }) {
                   🌲 🛤️ 🌲
                 </div>
 
-                <p className="eyebrow">
-                  SIDE QUEST LOCATION
-                </p>
-
                 <h3>The Missing Shipment</h3>
 
                 {!shipmentInvestigated ? (
                   <>
                     <p>
-                      Search the old forest road
-                      for clues about Garrick's
-                      missing shipment.
+                      Investigate the abandoned trade
+                      route and search for clues.
                     </p>
 
                     <button
@@ -824,7 +929,7 @@ function Village({ gameSave, onReturnToMenu }) {
                         performSideQuestAction('investigate')
                       }
                     >
-                      🔍 Investigate the Road
+                      🔍 Investigate Forest Road
                     </button>
                   </>
                 ) : (
@@ -842,22 +947,14 @@ function Village({ gameSave, onReturnToMenu }) {
               </div>
             )}
 
-          {/* SCRIPTED SHIPMENT REPORT */}
-
           {shipmentActive &&
             shipmentInvestigated &&
             location === 'Trading Post' && (
               <div className="world-quest-encounter">
-                <p className="eyebrow">
-                  QUEST READY TO REPORT
-                </p>
-
                 <h3>The Missing Shipment</h3>
 
                 <p>
-                  Tell Garrick about the wagon tracks,
-                  torn banner, and evidence near
-                  the creek.
+                  Report your findings to Garrick.
                 </p>
 
                 <button
@@ -867,12 +964,12 @@ function Village({ gameSave, onReturnToMenu }) {
                     performSideQuestAction('report')
                   }
                 >
-                  📜 Report Findings to Garrick
+                  📜 Report Findings
                 </button>
               </div>
             )}
 
-          {/* MAIN QUEST SHRINE */}
+          {/* ABANDONED SHRINE */}
 
           {location === 'Abandoned Shrine' &&
             questStep === 'explore_shrine' && (
@@ -884,9 +981,8 @@ function Village({ gameSave, onReturnToMenu }) {
                 <h3>The Ancient Relic</h3>
 
                 <p>
-                  Deep inside the shrine, a mysterious
-                  crystal rests upon an ancient altar.
-                  A faint blue light fills the chamber.
+                  A glowing crystal rests upon
+                  the ancient altar.
                 </p>
 
                 <button
@@ -903,7 +999,7 @@ function Village({ gameSave, onReturnToMenu }) {
 
         </section>
 
-        {/* QUEST JOURNAL SIDEBAR */}
+        {/* SIDEBAR */}
 
         <aside className="game-sidebar">
 
@@ -920,6 +1016,11 @@ function Village({ gameSave, onReturnToMenu }) {
             <p>
               <strong>Location</strong>
               <span>{location}</span>
+            </p>
+
+            <p>
+              <strong>Discoveries</strong>
+              <span>{discoveries.length}</span>
             </p>
           </div>
 
@@ -959,10 +1060,7 @@ function Village({ gameSave, onReturnToMenu }) {
                       }
                     >
                       {complete ? '✓' : '○'}
-
-                      <span>
-                        {mainObjectives[step]}
-                      </span>
+                      <span>{mainObjectives[step]}</span>
                     </div>
                   )
                 }
@@ -978,7 +1076,6 @@ function Village({ gameSave, onReturnToMenu }) {
             {sideQuests.length === 0 ? (
               <p className="sidebar-description">
                 No side quests discovered yet.
-                Speak with villagers to find adventures.
               </p>
             ) : (
               <div className="journal-sidequests">
@@ -1000,12 +1097,6 @@ function Village({ gameSave, onReturnToMenu }) {
                       {quest.status}
                     </span>
 
-                    {quest.origin === 'generated' && (
-                      <p className="world-journal-location">
-                        📍 {quest.investigationLocation}
-                      </p>
-                    )}
-
                     <div className="journal-objectives">
                       {quest.objectives.map(
                         (objective, index) => (
@@ -1019,6 +1110,29 @@ function Village({ gameSave, onReturnToMenu }) {
                         )
                       )}
                     </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* DISCOVERIES */}
+
+          <div className="sidebar-panel">
+            <h3>🔎 Discoveries</h3>
+
+            {discoveries.length === 0 ? (
+              <p className="sidebar-description">
+                You haven't discovered anything yet.
+              </p>
+            ) : (
+              <div className="world-discoveries">
+                {discoveries.map(key => (
+                  <div
+                    key={key}
+                    className="world-discovery-item"
+                  >
+                    ✓ {key.replaceAll('_', ' ')}
                   </div>
                 ))}
               </div>
@@ -1064,7 +1178,7 @@ function Village({ gameSave, onReturnToMenu }) {
         </aside>
       </div>
 
-      {/* RELATIONSHIPS */}
+      {/* RELATIONSHIP PANEL */}
 
       <RelationshipPanel
         gameSaveId={save._id}
@@ -1082,7 +1196,6 @@ function Village({ gameSave, onReturnToMenu }) {
           onClose={closeConversation}
         />
       )}
-
     </div>
   )
 }

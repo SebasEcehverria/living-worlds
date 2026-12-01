@@ -52,10 +52,15 @@ app.use(
   require('./routes/relationships')
 );
 
-// NEW: AI-generated quests
 app.use(
   '/api/generatedquests',
   require('./routes/generatedQuests')
+);
+
+// NEW: World exploration
+app.use(
+  '/api/world',
+  require('./routes/world')
 );
 
 // =======================================
@@ -76,15 +81,12 @@ app.get('/', (req, res) => {
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'ok',
-
     message:
       'Living Worlds backend is running!',
-
     database:
       mongoose.connection.readyState === 1
         ? 'connected'
         : 'disconnected',
-
     timestamp: new Date().toISOString()
   });
 });
@@ -111,7 +113,6 @@ async function startServer() {
       console.log(`API: http://localhost:${PORT}`);
       console.log('=================================');
     });
-
   } catch (error) {
     console.error(
       'Failed to connect to MongoDB:',

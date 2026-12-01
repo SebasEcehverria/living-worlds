@@ -288,4 +288,87 @@
     .world-quest-encounter {
       padding: 18px;
     }
+
+    /* ENVIRONMENTAL INTERACTIONS */
+
+.world-interest-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    margin-top: 20px;
   }
+  
+  .world-interest {
+    padding: 20px;
+    background: #17291f;
+    border: 1px solid #526d54;
+    border-radius: 9px;
+  
+    transition: 0.2s ease;
+  }
+  
+  .world-interest:hover {
+    border-color: #d8b76b;
+  }
+  
+  .world-interest.completed {
+    background: #1d3025;
+    border-color: #567b58;
+  }
+  
+  .world-interest-icon {
+    display: block;
+    margin-bottom: 12px;
+    font-size: 32px;
+  }
+  
+  .world-interest h4 {
+    color: #e8d29a;
+    font-family: 'Cinzel', Georgia, serif;
+    font-size: 16px;
+    margin: 0 0 10px;
+  }
+  
+  .world-interest p {
+    color: #b8cbb7;
+    font-size: 13px;
+    line-height: 1.7;
+  }
+  
+  .world-interest button {
+    margin-top: 15px;
+  }
+  
+  .world-interest.completed button {
+    opacity: 0.6;
+    cursor: default;
+  }
+  
+  /* DISCOVERY JOURNAL */
+  
+  .world-discoveries {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  
+  .world-discovery-item {
+    padding: 9px 11px;
+    background: #24372b;
+    border: 1px solid #4c6951;
+    border-radius: 5px;
+    color: #c7ddbc;
+    font-size: 12px;
+    text-transform: capitalize;
+  }
+  
+  @media (max-width: 650px) {
+    .world-interest-grid {
+      grid-template-columns: 1fr;
+    }
+  
+    .world-interest {
+      padding: 15px;
+    }
+  }
+}
