@@ -1,7 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState
+} from 'react'
+
 import './NPCChat.css'
 import './SideQuests.css'
 import './DialogueChoices.css'
+import './DialogueStatus.css'
 
 const npcActions = {
   meet_elden: {
@@ -26,22 +33,22 @@ const npcActions = {
   }
 }
 
-const npcDialogue = {
+const DEFAULT_CHOICES = {
   Garrick: [
     {
-      icon: '💬',
-      label: 'Ask about rumors',
-      text: 'Garrick, have you heard any interesting rumors around Eldermere?'
+      icon: '💰',
+      label: 'Ask about trade',
+      text: 'Garrick, how has business been in Eldermere lately?'
     },
     {
-      icon: '🛒',
-      label: 'Ask about the village',
-      text: 'How has business been lately? Has anything unusual happened in the village?'
+      icon: '💬',
+      label: 'Hear village rumors',
+      text: 'Have you heard any interesting rumors around the village?'
     },
     {
       icon: '🤝',
       label: 'Get to know Garrick',
-      text: 'How long have you lived in Eldermere? Tell me about yourself.'
+      text: 'How long have you been trading in Eldermere?'
     }
   ],
 
@@ -49,50 +56,157 @@ const npcDialogue = {
     {
       icon: '🌲',
       label: 'Ask about the forest',
-      text: 'Lyra, what have you discovered during your patrols of the Whispering Forest?'
+      text: 'Lyra, what have you discovered during your forest patrols?'
     },
     {
       icon: '🏹',
-      label: 'Ask about dangers',
-      text: 'What dangers should I prepare for before exploring beyond Eldermere?'
+      label: 'Discuss forest dangers',
+      text: 'What dangers should I prepare for before exploring the forest?'
     },
     {
       icon: '🤝',
-      label: 'Earn her trust',
-      text: 'I want to help protect Eldermere. What can I do to prove you can trust me?'
+      label: 'Earn Lyra’s trust',
+      text: 'What can I do to earn your trust and help protect Eldermere?'
     }
   ],
 
   Elden: [
     {
       icon: '📜',
-      label: 'Ask about ancient history',
-      text: 'Elden, what can you tell me about the ancient history of Eldermere?'
+      label: 'Study ancient history',
+      text: 'Elden, tell me about the ancient history of Eldermere.'
     },
     {
       icon: '🔮',
-      label: 'Ask about the Heart',
+      label: 'Discuss the Heart',
       text: 'What do you believe the Heart of the World really is?'
     },
     {
       icon: '🤝',
       label: 'Get to know Elden',
-      text: 'How did you become interested in studying the ancient mysteries of this village?'
+      text: 'What inspired you to study ancient magic and forgotten legends?'
     }
   ]
 }
 
-const adventureTopics = {
+const DISCOVERY_CHOICES = {
+  library_manuscripts: {
+    icon: '📜',
+    label: 'Discuss ancient manuscripts',
+    text:
+      'I studied the ancient manuscripts in the library and discovered references to protective wards and the Heart of the World. What do you think they mean?'
+  },
+
+  library_symbols: {
+    icon: '🔮',
+    label: 'Discuss spiral symbols',
+    text:
+      'I discovered that spiral symbols appear in ancient records of magical protections. Could they be connected to Eldermere?'
+  },
+
+  gate_pillar: {
+    icon: '🪨',
+    label: 'Discuss the Forest Gate',
+    text:
+      'I examined the eastern pillar at the Forest Gate and discovered ancient spiral carvings. Do you know what they represent?'
+  },
+
+  gate_tracks: {
+    icon: '👣',
+    label: 'Discuss strange tracks',
+    text:
+      'I discovered unusual tracks leading away from established forest paths. What could have made them?'
+  },
+
+  road_mill: {
+    icon: '🏚️',
+    label: 'Discuss the old mill',
+    text:
+      'I investigated the old mill and discovered signs that travelers were disturbed along the forest road.'
+  },
+
+  road_creek: {
+    icon: '💧',
+    label: 'Discuss creek evidence',
+    text:
+      'I found signs that heavy objects were dragged toward the creek. What do you think happened?'
+  },
+
+  shrine_altar: {
+    icon: '🔮',
+    label: 'Discuss the shrine altar',
+    text:
+      'I examined the ancient shrine altar and discovered a warm spiral carving. Could it be connected to the Heart of the World?'
+  },
+
+  shrine_walls: {
+    icon: '📖',
+    label: 'Discuss shrine inscriptions',
+    text:
+      'I discovered inscriptions describing ancient guardians who maintained magical protections. What do we know about them?'
+  },
+
+  square_observe: {
+    icon: '🏘️',
+    label: 'Discuss the village fountain',
+    text:
+      'I noticed an ancient spiral motif carved into the village fountain. Why would that symbol appear there?'
+  },
+
+  square_listen: {
+    icon: '💬',
+    label: 'Discuss village rumors',
+    text:
+      'I overheard villagers discussing unusual lights near the Whispering Forest. Have you heard similar stories?'
+  },
+
+  trading_records: {
+    icon: '📒',
+    label: 'Discuss merchant records',
+    text:
+      'I examined the merchant records and discovered that older forest delivery routes were abandoned. Do you know why?'
+  },
+
+  trading_supplies: {
+    icon: '🧰',
+    label: 'Discuss emergency supplies',
+    text:
+      'I noticed additional lanterns and emergency supplies at the Trading Post. Is the village preparing for something?'
+  }
+}
+
+const ADVENTURE_TOPICS = {
   Garrick:
-    'Garrick, do you have any unusual trading problems or village mysteries I could investigate?',
+    'Garrick, do you have another unusual trading problem or village mystery I could investigate?',
   Lyra:
-    'Lyra, have you discovered anything strange during your patrols that needs investigating?',
+    'Lyra, have you found anything strange during your patrols that needs investigating?',
   Elden:
     'Elden, is there another ancient mystery in Eldermere that I could help investigate?'
 }
 
-function createDialogueChoices(npc, quests) {
+async function readResponse(response) {
+  const data = await response.json()
+
+  if (!response.ok) {
+    throw new Error(
+      data.error || 'Request failed.'
+    )
+  }
+
+  return data
+}
+
+function buildChoices({
+  npc,
+  quests,
+  discoveries,
+  messages
+}) {
   const choices = []
+
+  // =====================================
+  // ACTIVE QUEST RESPONSES
+  // =====================================
 
   const activeGenerated = quests.find(
     quest =>
@@ -104,25 +218,28 @@ function createDialogueChoices(npc, quests) {
     const investigated =
       activeGenerated.objectives?.[1]?.completed
 
-    if (investigated && activeGenerated.evidence) {
+    if (
+      investigated &&
+      activeGenerated.evidence
+    ) {
       choices.push({
         icon: '🔎',
-        label: 'Report discovered evidence',
+        label: 'Report quest evidence',
         text:
           `${npc.name}, I investigated ` +
           `${activeGenerated.investigationLocation} ` +
-          `and found this evidence: ${activeGenerated.evidence} ` +
+          `and found this evidence: ` +
+          `${activeGenerated.evidence} ` +
           'What do you think it means?',
         special: true
       })
     } else {
       choices.push({
-        icon: '📍',
+        icon: '📋',
         label: 'Discuss current quest',
         text:
-          `${npc.name}, can you tell me more about ` +
-          `the quest "${activeGenerated.title}"? ` +
-          'What should I look for?',
+          `${npc.name}, what should I look for ` +
+          `while investigating "${activeGenerated.title}"?`,
         special: true
       })
     }
@@ -136,32 +253,82 @@ function createDialogueChoices(npc, quests) {
 
   if (activeScripted) {
     choices.push({
-      icon: '📋',
-      label: 'Discuss active quest',
+      icon: '📜',
+      label: 'Ask about active quest',
       text:
-        `${npc.name}, let's discuss the quest ` +
-        `"${activeScripted.title}". ` +
-        'What should I do next?',
+        `${npc.name}, what should I do next ` +
+        `for the quest "${activeScripted.title}"?`,
       special: true
     })
   }
+
+  // =====================================
+  // DISCOVERY RESPONSES
+  // =====================================
+
+  const discoveryOptions = [...discoveries]
+    .reverse()
+    .filter(key => DISCOVERY_CHOICES[key])
+    .map(key => ({
+      ...DISCOVERY_CHOICES[key],
+      special: true
+    }))
+
+  for (const option of discoveryOptions) {
+    if (choices.length >= 3) break
+
+    choices.push(option)
+  }
+
+  // =====================================
+  // FOLLOW-UP QUESTIONS
+  // =====================================
+
+  const lastNPCMessage = [...messages]
+    .reverse()
+    .find(message => message.role === 'assistant')
+
+  if (lastNPCMessage?.content?.includes('?')) {
+    const question = lastNPCMessage.content
+      .split(/[.!?\n]/)
+      .map(part => part.trim())
+      .filter(Boolean)
+      .slice(-1)[0]
+
+    if (question && choices.length < 4) {
+      choices.push({
+        icon: '💭',
+        label: 'Ask for clarification',
+        text:
+          `You mentioned "${question}". ` +
+          'Could you explain what you mean?'
+      })
+    }
+  }
+
+  // =====================================
+  // COMPLETED QUEST MEMORIES
+  // =====================================
 
   const completedQuest = [...quests]
     .reverse()
     .find(quest => quest.status === 'completed')
 
-  if (completedQuest && choices.length < 3) {
+  if (completedQuest && choices.length < 4) {
     choices.push({
       icon: '🏆',
-      label: 'Discuss past adventures',
+      label: 'Remember past adventures',
       text:
-        `${npc.name}, do you remember when I helped ` +
-        `you complete "${completedQuest.title}"?`,
-      special: true
+        `${npc.name}, do you remember when ` +
+        `I helped you complete "${completedQuest.title}"?`
     })
   }
 
-  const defaults = npcDialogue[npc.name] || []
+  // =====================================
+  // DEFAULT NPC RESPONSES
+  // =====================================
+
+  const defaults = DEFAULT_CHOICES[npc.name] || []
 
   for (const option of defaults) {
     if (choices.length >= 4) break
@@ -170,18 +337,6 @@ function createDialogueChoices(npc, quests) {
   }
 
   return choices.slice(0, 4)
-}
-
-async function readResponse(response) {
-  const data = await response.json()
-
-  if (!response.ok) {
-    throw new Error(
-      data.error || 'Something went wrong.'
-    )
-  }
-
-  return data
 }
 
 function NPCChat({
@@ -193,6 +348,8 @@ function NPCChat({
 }) {
   const [messages, setMessages] = useState([])
   const [quests, setQuests] = useState([])
+  const [discoveries, setDiscoveries] = useState([])
+
   const [input, setInput] = useState('')
 
   const [loading, setLoading] = useState(true)
@@ -203,6 +360,9 @@ function NPCChat({
 
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+
+  const [aiUnavailable, setAiUnavailable] = useState(false)
+  const [lastSource, setLastSource] = useState(null)
 
   const messagesEndRef = useRef(null)
 
@@ -219,9 +379,18 @@ function NPCChat({
     questActing
 
   const choices = useMemo(
-    () => createDialogueChoices(npc, quests),
-    [npc, quests]
+    () => buildChoices({
+      npc,
+      quests,
+      discoveries,
+      messages
+    }),
+    [npc, quests, discoveries, messages]
   )
+
+  // =====================================
+  // LOAD CONVERSATION
+  // =====================================
 
   const loadConversation = async () => {
     const response = await fetch(
@@ -233,35 +402,66 @@ function NPCChat({
     setMessages(data.messages || [])
     setQuests(data.quests || [])
 
+    if (data.aiStatus) {
+      setAiUnavailable(
+        !data.aiStatus.available
+      )
+    }
+
     return data
   }
 
-  // =====================================
-  // LOAD CONVERSATION
-  // =====================================
+  const loadDiscoveries = async () => {
+    const response = await fetch(
+      `/api/world/${gameSaveId}`
+    )
+
+    const data = await readResponse(response)
+
+    setDiscoveries(data.discoveries || [])
+  }
 
   useEffect(() => {
     let cancelled = false
 
-    async function initialize() {
+    const initialize = async () => {
       setLoading(true)
       setError('')
 
       try {
-        const response = await fetch(
-          `/api/conversations/${gameSaveId}/${npc._id}`
+        const [conversationResponse, worldResponse] =
+          await Promise.all([
+            fetch(
+              `/api/conversations/${gameSaveId}/${npc._id}`
+            ),
+            fetch(`/api/world/${gameSaveId}`)
+          ])
+
+        const [conversation, world] =
+          await Promise.all([
+            readResponse(conversationResponse),
+            readResponse(worldResponse)
+          ])
+
+        if (cancelled) return
+
+        setMessages(conversation.messages || [])
+        setQuests(conversation.quests || [])
+        setDiscoveries(world.discoveries || [])
+
+        setAiUnavailable(
+          conversation.aiStatus
+            ? !conversation.aiStatus.available
+            : false
         )
-
-        const data = await readResponse(response)
-
-        if (!cancelled) {
-          setMessages(data.messages || [])
-          setQuests(data.quests || [])
-        }
       } catch (err) {
-        if (!cancelled) setError(err.message)
+        if (!cancelled) {
+          setError(err.message)
+        }
       } finally {
-        if (!cancelled) setLoading(false)
+        if (!cancelled) {
+          setLoading(false)
+        }
       }
     }
 
@@ -279,10 +479,10 @@ function NPCChat({
   }, [messages])
 
   // =====================================
-  // SEND PLAYER MESSAGE
+  // SEND MESSAGE
   // =====================================
 
-  const sendMessage = async (text) => {
+  const sendMessage = async text => {
     const message = text.trim()
 
     if (!message || busy) return
@@ -299,7 +499,9 @@ function NPCChat({
           headers: {
             'Content-Type': 'application/json'
           },
-          body: JSON.stringify({ message })
+          body: JSON.stringify({
+            message
+          })
         }
       )
 
@@ -307,7 +509,14 @@ function NPCChat({
 
       setMessages(data.messages || [])
       setQuests(data.quests || [])
+
       setInput('')
+
+      setLastSource(data.source)
+
+      setAiUnavailable(
+        data.aiUnavailable === true
+      )
 
       if (
         data.discoveredQuest?.status === 'discovered'
@@ -330,7 +539,7 @@ function NPCChat({
   }
 
   // =====================================
-  // GENERATE AN ADVENTURE
+  // GENERATE ADVENTURE
   // =====================================
 
   const generateAdventure = async () => {
@@ -342,8 +551,8 @@ function NPCChat({
 
     const topic =
       input.trim().slice(0, 350) ||
-      adventureTopics[npc.name] ||
-      `Do you have a new adventure for me, ${npc.name}?`
+      ADVENTURE_TOPICS[npc.name] ||
+      `Do you have another adventure for me, ${npc.name}?`
 
     try {
       const response = await fetch(
@@ -409,7 +618,6 @@ function NPCChat({
 
       setNotice(data.message)
     } catch (err) {
-      console.error(err)
       setError(err.message)
     } finally {
       setAccepting(false)
@@ -433,7 +641,9 @@ function NPCChat({
     try {
       const response = await fetch(
         `/api/generatedquests/${gameSaveId}/${quest.questKey}/${action}`,
-        { method: 'POST' }
+        {
+          method: 'POST'
+        }
       )
 
       const data = await readResponse(response)
@@ -456,7 +666,6 @@ function NPCChat({
         )
       }
     } catch (err) {
-      console.error(err)
       setError(err.message)
     } finally {
       setQuestActing(false)
@@ -464,7 +673,7 @@ function NPCChat({
   }
 
   // =====================================
-  // INTERFACE
+  // RENDER
   // =====================================
 
   return (
@@ -480,7 +689,7 @@ function NPCChat({
         onClick={event => event.stopPropagation()}
       >
 
-        {/* CHARACTER HEADER */}
+        {/* NPC HEADER */}
 
         <div className="chat-header">
           <div
@@ -491,7 +700,10 @@ function NPCChat({
 
           <div className="chat-character">
             <h2>{npc.name}</h2>
-            <p>{npc.title} • {npc.location}</p>
+
+            <p>
+              {npc.title} • {npc.location}
+            </p>
           </div>
 
           <button
@@ -503,7 +715,29 @@ function NPCChat({
           </button>
         </div>
 
-        {/* CONVERSATION HISTORY */}
+        {/* AI STATUS */}
+
+        {aiUnavailable && (
+          <div
+            className="dialogue-ai-status busy"
+            role="status"
+          >
+            <span>⏳ AI Temporarily Busy</span>
+
+            <span>
+              Contextual dialogue is still available.
+            </span>
+          </div>
+        )}
+
+        {!aiUnavailable &&
+          lastSource === 'qwen' && (
+          <div className="dialogue-ai-status online">
+            <span>✦ AI Conversation Active</span>
+          </div>
+        )}
+
+        {/* MESSAGES */}
 
         <div className="chat-messages">
           {loading ? (
@@ -515,7 +749,9 @@ function NPCChat({
               {messages.length === 0 && (
                 <div className="chat-introduction">
                   <span>{npc.symbol}</span>
+
                   <h3>{npc.name}</h3>
+
                   <p>{npc.description}</p>
 
                   <div className="chat-greeting">
@@ -551,7 +787,7 @@ function NPCChat({
 
               {generating && (
                 <p className="chat-notice">
-                  ✨ {npc.name} is creating an adventure...
+                  ✨ {npc.name} is preparing an adventure...
                 </p>
               )}
 
@@ -560,7 +796,7 @@ function NPCChat({
           )}
         </div>
 
-        {/* NOTIFICATIONS */}
+        {/* FEEDBACK */}
 
         {notice && (
           <div
@@ -572,7 +808,10 @@ function NPCChat({
         )}
 
         {error && (
-          <p className="chat-error" role="alert">
+          <p
+            className="chat-error"
+            role="alert"
+          >
             {error}
           </p>
         )}
@@ -606,6 +845,7 @@ function NPCChat({
                   </div>
 
                   <h3>{quest.title}</h3>
+
                   <p>{quest.description}</p>
 
                   {generated && (
@@ -643,18 +883,10 @@ function NPCChat({
                   {generated &&
                     quest.status === 'active' &&
                     !investigated && (
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() =>
-                          performGeneratedAction(
-                            quest,
-                            'investigate'
-                          )
-                        }
-                      >
-                        🔍 Investigate Location
-                      </button>
+                      <p className="dialogue-quest-hint">
+                        Travel to {quest.investigationLocation}
+                        {' '}to investigate.
+                      </p>
                     )}
 
                   {generated &&
@@ -666,6 +898,12 @@ function NPCChat({
                         </strong>
 
                         <p>{quest.evidence}</p>
+
+                        <p className="dialogue-hint">
+                          Tell {npc.name} what you discovered.
+                          Then complete the quest here or
+                          from the village.
+                        </p>
 
                         <button
                           type="button"
@@ -679,11 +917,6 @@ function NPCChat({
                         >
                           📜 Complete Quest
                         </button>
-
-                        <p className="dialogue-hint">
-                          Tell {npc.name} what you discovered
-                          before completing the quest.
-                        </p>
                       </div>
                     )}
                 </div>
@@ -697,8 +930,13 @@ function NPCChat({
         {!loading && (
           <div className="dialogue-choice-panel">
             <div className="dialogue-choice-heading">
-              <span>✦ CHOOSE YOUR RESPONSE</span>
-              <span>OR WRITE YOUR OWN</span>
+              <span>
+                ✦ CHOOSE YOUR RESPONSE
+              </span>
+
+              <span>
+                OR WRITE YOUR OWN
+              </span>
             </div>
 
             <div className="dialogue-choice-grid">
@@ -733,7 +971,7 @@ function NPCChat({
           </div>
         )}
 
-        {/* GENERATE QUEST */}
+        {/* QUEST ACTIONS */}
 
         <div className="dialogue-actions">
           <button
@@ -744,7 +982,7 @@ function NPCChat({
           >
             {generating
               ? '✨ Creating Adventure...'
-              : '✨ Request a New AI Adventure'}
+              : '✨ Request New AI Adventure'}
           </button>
 
           {canInteract && (
@@ -765,7 +1003,10 @@ function NPCChat({
 
         <form
           className="chat-input-area"
-          onSubmit={handleSubmit}
+          onSubmit={event => {
+            event.preventDefault()
+            sendMessage(input)
+          }}
         >
           <input
             type="text"
