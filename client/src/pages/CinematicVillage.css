@@ -1,0 +1,1033 @@
+/* ==========================================
+   LIVING WORLDS
+   CINEMATIC FANTASY RPG INTERFACE
+   ========================================== */
+
+   .cinematic-game {
+    --cinematic-bg: #0d1511;
+    --cinematic-surface: #15231b;
+    --cinematic-surface-light: #1e3025;
+    --cinematic-border: #435a44;
+    --cinematic-gold: #d8b76b;
+    --cinematic-text: #e9e3d5;
+    --cinematic-muted: #a9b9a8;
+  
+    min-height: 100vh;
+    background:
+      radial-gradient(
+        ellipse at 50% 0%,
+        rgba(54, 84, 57, 0.16),
+        transparent 60%
+      ),
+      var(--cinematic-bg);
+  
+    color: var(--cinematic-text);
+  }
+  
+  /* ==========================================
+     TOP BAR
+     ========================================== */
+  
+  .cinematic-topbar {
+    position: relative;
+    z-index: 20;
+  
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  
+    min-height: 76px;
+    padding: 14px clamp(18px, 3vw, 48px);
+  
+    gap: 24px;
+  
+    background: rgba(12, 23, 17, 0.96);
+    border-bottom: 1px solid rgba(216, 183, 107, 0.25);
+  }
+  
+  .cinematic-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  
+  .cinematic-brand-mark {
+    display: grid;
+    place-items: center;
+  
+    width: 44px;
+    height: 44px;
+  
+    border: 1px solid #a58a51;
+    border-radius: 50%;
+  
+    color: #e4c477;
+    font-size: 24px;
+  }
+  
+  .cinematic-brand strong {
+    display: block;
+    font-family: 'Cinzel', Georgia, serif;
+    font-size: 18px;
+    color: #e9d8a9;
+    letter-spacing: 1.5px;
+  }
+  
+  .cinematic-brand small {
+    display: block;
+    margin-top: 3px;
+  
+    color: #9fb3a0;
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+  }
+  
+  .cinematic-player-status {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  
+    font-size: 12px;
+    color: #c8d4c1;
+  }
+  
+  .cinematic-status-divider {
+    color: #6b806c;
+  }
+  
+  .cinematic-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  
+  .cinematic-header-actions button {
+    min-height: 40px;
+    padding: 9px 16px;
+  
+    border: 1px solid #6b754d;
+    border-radius: 6px;
+  
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  
+    transition: 0.2s ease;
+  }
+  
+  .cinematic-journal-button {
+    background: #d8b76b;
+    color: #182018;
+  }
+  
+  .cinematic-journal-button:hover {
+    background: #efcf85;
+  }
+  
+  .cinematic-menu-button {
+    background: transparent;
+    color: #e0c57d;
+  }
+  
+  .cinematic-menu-button:hover {
+    background: rgba(216, 183, 107, 0.1);
+  }
+  
+  .cinematic-count {
+    display: inline-grid;
+    place-items: center;
+  
+    min-width: 19px;
+    height: 19px;
+    margin-left: 6px;
+  
+    background: #263b2b;
+    border-radius: 50%;
+  
+    color: #e4ca8a;
+    font-size: 10px;
+  }
+  
+  /* ==========================================
+     NOTIFICATIONS
+     ========================================== */
+  
+  .cinematic-notice,
+  .cinematic-error {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  
+    gap: 15px;
+    padding: 14px 24px;
+  
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  
+  .cinematic-notice {
+    background: #233d2a;
+    border-bottom: 1px solid #60865d;
+    color: #d7eac8;
+  }
+  
+  .cinematic-error {
+    background: #432725;
+    border-bottom: 1px solid #995d55;
+    color: #f3d0c8;
+  }
+  
+  .cinematic-notice button,
+  .cinematic-error button {
+    background: transparent;
+    border: none;
+    color: inherit;
+    cursor: pointer;
+    font-size: 16px;
+  }
+  
+  /* ==========================================
+     MAIN EXPLORATION LAYOUT
+     ========================================== */
+  
+  .cinematic-layout {
+    display: grid;
+  
+    grid-template-columns:
+      minmax(215px, 250px)
+      minmax(0, 1fr);
+  
+    gap: clamp(18px, 2.5vw, 36px);
+  
+    width: min(100%, 1550px);
+    margin: 0 auto;
+  
+    padding: 28px clamp(18px, 3vw, 48px) 60px;
+  
+    align-items: start;
+  }
+  
+  .cinematic-main {
+    min-width: 0;
+  }
+  
+  /* ==========================================
+     WORLD NAVIGATION
+     ========================================== */
+  
+  .cinematic-navigation {
+    position: sticky;
+    top: 24px;
+  
+    padding: 22px 14px;
+  
+    background: #14221a;
+    border: 1px solid #3d5541;
+    border-radius: 12px;
+  }
+  
+  .cinematic-nav-heading {
+    padding: 0 12px 18px;
+    border-bottom: 1px solid rgba(216, 183, 107, 0.2);
+  }
+  
+  .cinematic-nav-heading small {
+    color: #c5a55e;
+    font-size: 10px;
+    letter-spacing: 2px;
+  }
+  
+  .cinematic-nav-heading h2 {
+    margin: 8px 0 0;
+  
+    color: #e9dfc9;
+    font-family: 'Cinzel', Georgia, serif;
+    font-size: 22px;
+  }
+  
+  .cinematic-location-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  
+    padding: 18px 0;
+  }
+  
+  .cinematic-location {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+  
+    width: 100%;
+    min-height: 52px;
+    padding: 11px 13px;
+  
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 7px;
+  
+    color: #bdcbbc;
+    text-align: left;
+  
+    cursor: pointer;
+    transition: 0.2s ease;
+  }
+  
+  .cinematic-location:hover:not(:disabled) {
+    background: #263c2c;
+    border-color: #577157;
+    color: #f0e8d8;
+  }
+  
+  .cinematic-location.active {
+    background: #344631;
+    border-color: #bea15c;
+    color: #f1dfb5;
+  }
+  
+  .cinematic-location.locked {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+  
+  .cinematic-location-icon {
+    flex-shrink: 0;
+    font-size: 23px;
+  }
+  
+  .cinematic-location-text {
+    flex: 1;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  
+  .cinematic-quest-marker {
+    color: #e8c06a;
+    font-size: 18px;
+  }
+  
+  .cinematic-lock {
+    font-size: 11px;
+  }
+  
+  .cinematic-nav-footer {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  
+    padding: 17px 12px 0;
+  
+    border-top: 1px solid rgba(216, 183, 107, 0.2);
+  
+    color: #a9bfa7;
+    font-size: 11px;
+  }
+  
+  /* ==========================================
+     CINEMATIC SCENE
+     ========================================== */
+  
+  .cinematic-main .living-atmosphere {
+    min-height: 425px;
+    margin-bottom: 20px;
+  
+    border-radius: 12px;
+    border-color: rgba(216, 183, 107, 0.5);
+  
+    box-shadow:
+      0 24px 50px rgba(0, 0, 0, 0.24);
+  }
+  
+  .cinematic-main .atmosphere-content {
+    min-height: 425px;
+    padding: 30px;
+  }
+  
+  .cinematic-main .atmosphere-main h2 {
+    font-size: clamp(30px, 4vw, 52px);
+  }
+  
+  /* ==========================================
+     CURRENT OBJECTIVE
+     ========================================== */
+  
+  .cinematic-objective-bar {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+  
+    margin-bottom: 28px;
+    padding: 17px 20px;
+  
+    background: #1b2d22;
+    border: 1px solid #4c644a;
+    border-left: 3px solid #d8b76b;
+    border-radius: 8px;
+  }
+  
+  .cinematic-objective-icon {
+    font-size: 25px;
+    color: #d8b76b;
+  }
+  
+  .cinematic-objective-bar > div {
+    flex: 1;
+  }
+  
+  .cinematic-objective-bar small {
+    color: #d2b36c;
+    font-size: 9px;
+    letter-spacing: 1.5px;
+  }
+  
+  .cinematic-objective-bar p {
+    margin: 5px 0 0;
+  
+    color: #d4ddcb;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  
+  .cinematic-objective-bar button {
+    padding: 9px 12px;
+  
+    background: transparent;
+    border: 1px solid #6f8058;
+    border-radius: 5px;
+  
+    color: #e6c981;
+    font-size: 11px;
+  
+    cursor: pointer;
+  }
+  
+  /* ==========================================
+     SECTION HEADINGS
+     ========================================== */
+  
+  .cinematic-section {
+    margin-bottom: 32px;
+  }
+  
+  .cinematic-section-heading {
+    margin-bottom: 15px;
+  }
+  
+  .cinematic-section-heading small {
+    color: #c8a85d;
+    font-size: 9px;
+    letter-spacing: 2px;
+  }
+  
+  .cinematic-section-heading h2 {
+    margin: 7px 0 0;
+  
+    color: #e8deca;
+    font-family: 'Cinzel', Georgia, serif;
+    font-size: 22px;
+  }
+  
+  .cinematic-empty {
+    padding: 22px;
+  
+    background: #15241b;
+    border: 1px solid #374d3b;
+    border-radius: 8px;
+  
+    color: #a9b8a7;
+    font-size: 13px;
+  }
+  
+  /* ==========================================
+     NPC CARDS
+     ========================================== */
+  
+  .cinematic-npc-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  
+  .cinematic-npc-card {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+  
+    min-height: 94px;
+    padding: 18px;
+  
+    background: #1b2e22;
+    border: 1px solid #48644b;
+    border-radius: 9px;
+  
+    color: #e9e2d4;
+    text-align: left;
+  
+    cursor: pointer;
+    transition: 0.2s ease;
+  }
+  
+  .cinematic-npc-card:hover {
+    background: #263d2d;
+    border-color: #d8b76b;
+    transform: translateY(-2px);
+  }
+  
+  .cinematic-npc-avatar {
+    display: grid;
+    place-items: center;
+  
+    width: 54px;
+    height: 54px;
+  
+    flex-shrink: 0;
+  
+    background: #354c37;
+    border: 1px solid #ad9458;
+    border-radius: 50%;
+  
+    font-size: 27px;
+  }
+  
+  .cinematic-npc-card strong {
+    display: block;
+    margin-bottom: 5px;
+  
+    color: #f0dfb9;
+    font-family: 'Cinzel', Georgia, serif;
+    font-size: 16px;
+  }
+  
+  .cinematic-npc-card small {
+    display: block;
+    color: #aebdac;
+    font-size: 11px;
+  }
+  
+  .cinematic-npc-arrow {
+    margin-left: auto;
+    color: #d8b76b;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  
+  /* ==========================================
+     EXPLORATION CARDS
+     ========================================== */
+  
+  .cinematic-interest-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 13px;
+  }
+  
+  .cinematic-interest {
+    display: flex;
+    flex-direction: column;
+  
+    min-height: 210px;
+    padding: 20px;
+  
+    background: #1a2b20;
+    border: 1px solid #425c46;
+    border-radius: 9px;
+  }
+  
+  .cinematic-interest.completed {
+    background: #19281e;
+    border-color: #3c5540;
+  }
+  
+  .cinematic-interest-icon {
+    font-size: 30px;
+    margin-bottom: 14px;
+  }
+  
+  .cinematic-interest h3 {
+    margin: 0 0 10px;
+  
+    color: #e7d5a3;
+    font-family: 'Cinzel', Georgia, serif;
+    font-size: 15px;
+  }
+  
+  .cinematic-interest p {
+    flex: 1;
+  
+    color: #b5c5b4;
+    font-size: 12px;
+    line-height: 1.7;
+  }
+  
+  .cinematic-interest button {
+    align-self: flex-start;
+    margin-top: 14px;
+    padding: 9px 14px;
+  
+    background: #d8b76b;
+    border: none;
+    border-radius: 5px;
+  
+    color: #1b241b;
+    font-size: 11px;
+    font-weight: 700;
+  
+    cursor: pointer;
+  }
+  
+  .cinematic-interest button:disabled {
+    background: #324536;
+    color: #9eb9a0;
+    cursor: default;
+  }
+  
+  /* ==========================================
+     QUEST ENCOUNTERS
+     ========================================== */
+  
+  .cinematic-quest-scene {
+    margin-bottom: 24px;
+    padding: 27px;
+  
+    background:
+      linear-gradient(
+        135deg,
+        #253c2b,
+        #18271d
+      );
+  
+    border: 1px solid #977e49;
+    border-radius: 10px;
+  }
+  
+  .cinematic-quest-scene > small {
+    color: #d8b76b;
+    font-size: 10px;
+    letter-spacing: 2px;
+  }
+  
+  .cinematic-quest-scene h2 {
+    margin: 12px 0;
+  
+    color: #f0dfba;
+    font-family: 'Cinzel', Georgia, serif;
+    font-size: 24px;
+  }
+  
+  .cinematic-quest-scene p {
+    color: #c6d2c0;
+    font-size: 13px;
+    line-height: 1.8;
+  }
+  
+  .cinematic-quest-scene button {
+    margin-top: 14px;
+    padding: 12px 18px;
+  
+    background: #d8b76b;
+    border: none;
+    border-radius: 6px;
+  
+    color: #1c251c;
+    font-weight: 700;
+    font-size: 12px;
+  
+    cursor: pointer;
+  }
+  
+  .cinematic-quest-scene button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  
+  .cinematic-evidence {
+    margin-top: 18px;
+    padding: 18px;
+  
+    background: #132219;
+    border: 1px solid #557259;
+    border-radius: 7px;
+  }
+  
+  .cinematic-evidence strong {
+    color: #d8b76b;
+  }
+  
+  .cinematic-action-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  
+  /* ==========================================
+     JOURNAL OVERLAY
+     ========================================== */
+  
+  .cinematic-journal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 300;
+  
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  
+    padding: 20px;
+  
+    background: rgba(2, 7, 4, 0.83);
+    backdrop-filter: blur(8px);
+  }
+  
+  .cinematic-journal {
+    display: flex;
+    flex-direction: column;
+  
+    width: min(860px, 100%);
+    max-height: 90vh;
+  
+    background: #15241b;
+    border: 1px solid #aa8e52;
+    border-radius: 12px;
+  
+    box-shadow:
+      0 30px 80px rgba(0, 0, 0, 0.5);
+  
+    overflow: hidden;
+  }
+  
+  .cinematic-journal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  
+    padding: 23px 28px;
+  
+    background: #1e3325;
+    border-bottom: 1px solid #536649;
+  }
+  
+  .cinematic-journal-header small {
+    color: #d8b76b;
+    font-size: 9px;
+    letter-spacing: 2px;
+  }
+  
+  .cinematic-journal-header h2 {
+    margin: 6px 0 0;
+  
+    color: #f0dfbb;
+    font-family: 'Cinzel', Georgia, serif;
+    font-size: 29px;
+  }
+  
+  .cinematic-journal-header > button {
+    background: transparent;
+    border: none;
+    color: #d8b76b;
+  
+    font-size: 20px;
+    cursor: pointer;
+  }
+  
+  .cinematic-journal-tabs {
+    display: flex;
+    gap: 5px;
+  
+    padding: 12px 20px;
+  
+    background: #17291e;
+    border-bottom: 1px solid #3e5842;
+  }
+  
+  .cinematic-journal-tabs button {
+    flex: 1;
+  
+    padding: 12px 10px;
+  
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+  
+    color: #b8cbb4;
+    cursor: pointer;
+    font-size: 12px;
+  }
+  
+  .cinematic-journal-tabs button.active {
+    background: #374934;
+    border-color: #a58b51;
+    color: #eed9a9;
+  }
+  
+  .cinematic-journal-tabs button:hover:not(.active) {
+    background: #233b2b;
+  }
+  
+  .cinematic-journal-body {
+    flex: 1;
+    min-height: 0;
+  
+    overflow-y: auto;
+    padding: 25px;
+  }
+  
+  .cinematic-journal-content > h3,
+  .cinematic-journal-subtitle {
+    color: #e9d6a7;
+    font-family: 'Cinzel', Georgia, serif;
+    margin: 8px 0 18px;
+  }
+  
+  .cinematic-journal-card {
+    margin-bottom: 15px;
+    padding: 20px;
+  
+    background: #1d3024;
+    border: 1px solid #4e684f;
+    border-radius: 8px;
+  }
+  
+  .cinematic-journal-card small {
+    color: #d8b76b;
+    font-size: 10px;
+    letter-spacing: 1.5px;
+  }
+  
+  .cinematic-journal-card h3 {
+    margin: 9px 0;
+  
+    color: #f0e2c6;
+    font-family: 'Cinzel', Georgia, serif;
+  }
+  
+  .cinematic-journal-card p {
+    color: #c1d0be;
+    font-size: 12px;
+    line-height: 1.7;
+  }
+  
+  .cinematic-quest-steps {
+    margin-top: 17px;
+    padding-top: 12px;
+    border-top: 1px solid #4a604b;
+  }
+  
+  .cinematic-objective-line {
+    padding: 3px 0;
+  }
+  
+  .cinematic-quest-status {
+    display: inline-block;
+  
+    padding: 4px 9px;
+    margin-bottom: 8px;
+  
+    background: #435138;
+    border-radius: 4px;
+  
+    color: #ecd08e;
+    font-size: 10px;
+    text-transform: capitalize;
+  }
+  
+  .cinematic-muted {
+    color: #adbfaa;
+    font-size: 13px;
+    line-height: 1.7;
+  }
+  
+  /* ==========================================
+     JOURNAL INVENTORY
+     ========================================== */
+  
+  .cinematic-inventory-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 15px;
+  
+    margin-bottom: 12px;
+    padding: 17px;
+  
+    background: #1c3024;
+    border: 1px solid #456047;
+    border-radius: 8px;
+  }
+  
+  .cinematic-inventory-item > span {
+    font-size: 32px;
+  }
+  
+  .cinematic-inventory-item strong {
+    color: #ecdba8;
+  }
+  
+  .cinematic-inventory-item p {
+    color: #b9cbbb;
+    font-size: 12px;
+    line-height: 1.7;
+  }
+  
+  /* ==========================================
+     JOURNAL DISCOVERIES
+     ========================================== */
+  
+  .cinematic-discovery-item {
+    margin-bottom: 9px;
+    padding: 13px 15px;
+  
+    background: #203627;
+    border: 1px solid #4d684f;
+    border-radius: 6px;
+  
+    color: #d1dec9;
+    font-size: 12px;
+    text-transform: capitalize;
+  }
+  
+  /* RELATIONSHIPS INSIDE JOURNAL */
+  
+  .cinematic-journal-content > .relationship-panel {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+  }
+  
+  /* ==========================================
+     RESPONSIVE
+     ========================================== */
+  
+  @media (max-width: 1050px) {
+    .cinematic-layout {
+      grid-template-columns: 200px minmax(0, 1fr);
+      gap: 18px;
+      padding: 20px;
+    }
+  
+    .cinematic-navigation {
+      padding: 15px 10px;
+    }
+  
+    .cinematic-player-status {
+      display: none;
+    }
+  }
+  
+  @media (max-width: 760px) {
+    .cinematic-layout {
+      display: flex;
+      flex-direction: column;
+    }
+  
+    .cinematic-navigation {
+      position: static;
+      width: 100%;
+    }
+  
+    .cinematic-location-list {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  
+    .cinematic-location {
+      flex-direction: column;
+      justify-content: center;
+      text-align: center;
+  
+      min-height: 82px;
+      gap: 5px;
+    }
+  
+    .cinematic-location-text {
+      font-size: 10px;
+    }
+  
+    .cinematic-nav-footer {
+      flex-direction: row;
+      justify-content: space-between;
+    }
+  
+    .cinematic-npc-grid,
+    .cinematic-interest-grid {
+      grid-template-columns: 1fr;
+    }
+  
+    .cinematic-main {
+      width: 100%;
+    }
+  
+    .cinematic-objective-bar {
+      flex-wrap: wrap;
+    }
+  }
+  
+  @media (max-width: 500px) {
+    .cinematic-topbar {
+      padding: 12px;
+    }
+  
+    .cinematic-brand strong {
+      font-size: 14px;
+    }
+  
+    .cinematic-brand small {
+      font-size: 8px;
+    }
+  
+    .cinematic-brand-mark {
+      width: 35px;
+      height: 35px;
+    }
+  
+    .cinematic-header-actions button {
+      padding: 8px 10px;
+      font-size: 10px;
+    }
+  
+    .cinematic-layout {
+      padding: 12px;
+    }
+  
+    .cinematic-location-list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  
+    .cinematic-main .living-atmosphere,
+    .cinematic-main .atmosphere-content {
+      min-height: 360px;
+    }
+  
+    .cinematic-journal-overlay {
+      padding: 8px;
+    }
+  
+    .cinematic-journal {
+      max-height: 96vh;
+    }
+  
+    .cinematic-journal-header {
+      padding: 18px;
+    }
+  
+    .cinematic-journal-tabs {
+      flex-wrap: wrap;
+      padding: 10px;
+    }
+  
+    .cinematic-journal-tabs button {
+      flex: 1 1 40%;
+    }
+  
+    .cinematic-journal-body {
+      padding: 14px;
+    }
+  }
+  
+  @media (prefers-reduced-motion: reduce) {
+    .cinematic-game *,
+    .cinematic-game *::before,
+    .cinematic-game *::after {
+      scroll-behavior: auto;
+      transition: none !important;
+    }
+  }

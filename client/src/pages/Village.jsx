@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+
 import NPCChat from '../components/NPCChat'
 import RelationshipPanel from '../components/RelationshipPanel'
 import LivingAtmosphere from '../components/LivingAtmosphere'
@@ -7,79 +8,42 @@ import './Village.css'
 import './Quest.css'
 import './SideQuestWorld.css'
 import './WorldExploration.css'
+import './CinematicVillage.css'
 
 const LOCATIONS = [
   {
     id: 'Village Square',
     icon: '🏘️',
-    subtitle: 'The Heart of Eldermere',
-    description:
-      'Cobblestone paths surround a weathered fountain. ' +
-      'Villagers gather here to exchange news, trade goods, ' +
-      'and discuss the strange events beyond the forest.'
+    short: 'The Square'
   },
   {
     id: 'Trading Post',
     icon: '⚒️',
-    subtitle: "Garrick's Trading Post",
-    description:
-      'Shelves of supplies line the walls of the trading post. ' +
-      'Merchant ledgers cover the counter, and travelers ' +
-      'occasionally stop to exchange rumors.'
+    short: 'Trading Post'
   },
   {
     id: 'Ancient Library',
-    icon: '📚',
-    subtitle: 'The Hall of Forgotten Knowledge',
-    description:
-      'Ancient manuscripts and forgotten histories fill the library. ' +
-      'Elden spends his days studying the mysterious forces ' +
-      'that once protected Eldermere.'
+    icon: '📜',
+    short: 'The Library'
   },
   {
     id: 'Forest Gate',
     icon: '🏹',
-    subtitle: 'The Edge of the Whispering Forest',
-    description:
-      'A stone archway stands between the village and the forest. ' +
-      'Its moss-covered pillars bear the marks of a civilization ' +
-      'older than Eldermere.'
+    short: 'Forest Gate'
   },
   {
     id: 'Forest Road',
     icon: '🌲',
-    subtitle: 'The Abandoned Trade Route',
-    description:
-      'An overgrown road winds between ancient trees. ' +
-      'The abandoned mill and a narrow creek lie farther ahead.'
+    short: 'Forest Road'
   },
   {
     id: 'Abandoned Shrine',
-    icon: '🏚️',
-    subtitle: 'The Forgotten Sanctuary',
-    description:
-      'The ruined sanctuary stands beneath enormous trees. ' +
-      'Ancient symbols cover its stonework, and a strange ' +
-      'magical presence lingers within.'
+    icon: '🔮',
+    short: 'The Shrine'
   }
 ]
 
-const mainObjectives = {
-  meet_elden:
-    'Speak with Elden at the Ancient Library.',
-  visit_garrick:
-    'Visit Garrick and obtain the Old Forest Map.',
-  visit_lyra:
-    'Show Lyra the map at the Forest Gate.',
-  explore_shrine:
-    'Explore the abandoned shrine and recover the Ancient Relic.',
-  return_to_elden:
-    'Return the Ancient Relic to Elden.',
-  completed:
-    'The Whispering Forest has been completed!'
-}
-
-const mainSteps = [
+const QUEST_STEPS = [
   'meet_elden',
   'visit_garrick',
   'visit_lyra',
@@ -88,27 +52,29 @@ const mainSteps = [
   'completed'
 ]
 
-function getQuestStep(save, inventory) {
-  if (save.questStep) return save.questStep
-
-  if (save.questStatus === 'completed') {
-    return 'completed'
-  }
-
-  if (save.questStatus === 'active') {
-    const hasMap = inventory.some(
-      item => item.name === 'Old Forest Map'
-    )
-
-    return hasMap
-      ? 'visit_lyra'
-      : 'visit_garrick'
-  }
-
-  return 'meet_elden'
+const MAIN_OBJECTIVES = {
+  meet_elden:
+    'Speak with Elden at the Ancient Library.',
+  visit_garrick:
+    'Visit Garrick to obtain the Old Forest Map.',
+  visit_lyra:
+    'Show Lyra the map at the Forest Gate.',
+  explore_shrine:
+    'Find the Ancient Relic at the abandoned shrine.',
+  return_to_elden:
+    'Return the Ancient Relic to Elden.',
+  completed:
+    'The Whispering Forest has been completed.'
 }
 
-async function parseResponse(response) {
+const JOURNAL_TABS = [
+  { id: 'quests', icon: '📜', label: 'Quests' },
+  { id: 'inventory', icon: '🎒', label: 'Inventory' },
+  { id: 'discoveries', icon: '🔎', label: 'Discoveries' },
+  { id: 'relationships', icon: '🤝', label: 'Relationships' }
+]
+
+async function readResponse(response) {
   const data = await response.json()
 
   if (!response.ok) {
@@ -120,13 +86,36 @@ async function parseResponse(response) {
   return data
 }
 
-function Village({ gameSave, onReturnToMenu }) {
-  const [npcs, setNpcs] = useState([])
-  const [selectedNPC, setSelectedNPC] = useState(null)
+function resolveQuestStep(save, inventory) {
+  if (save.questStep) return save.questStep
+
+  if (save.questStatus === 'completed') {
+    return 'completed'
+  }
+
+  if (save.questStatus === 'active') {
+    const hasMap = inventory.some(
+      item => item.name === 'Old Forest Map'
+    )
+
+    return hasMap ? 'visit_lyra' : 'visit_garrick'
+  }
+
+  return 'meet_elden'
+}
+
+function Village({
+  gameSave,
+  onReturnToMenu
+}) {
+  const saveId = gameSave._id
 
   const [save, setSave] = useState(gameSave)
+  const [npcs, setNpcs] = useState([])
   const [inventory, setInventory] = useState([])
   const [sideQuests, setSideQuests] = useState([])
+
+  const [world, setWorld] = useState(null)
 
   const [location, setLocation] = useState(
     gameSave.location === 'village'
@@ -134,32 +123,60 @@ function Village({ gameSave, onReturnToMenu }) {
       : gameSave.location || 'Village Square'
   )
 
-  const [world, setWorld] = useState(null)
+  const [selectedNPC, setSelectedNPC] = useState(null)
+
+  const [journalOpen, setJournalOpen] = useState(false)
+  const [journalTab, setJournalTab] = useState('quests')
 
   const [loading, setLoading] = useState(true)
   const [acting, setActing] = useState(false)
 
-  const [error, setError] = useState('')
   const [notification, setNotification] = useState('')
+  const [error, setError] = useState('')
 
   const [
     relationshipRefreshKey,
     setRelationshipRefreshKey
   ] = useState(0)
 
-  const saveId = gameSave._id
-
-  const questStep = getQuestStep(
+  const questStep = resolveQuestStep(
     save,
     inventory
   )
 
-  const currentLocation =
-    LOCATIONS.find(place => place.id === location) ||
-    LOCATIONS[0]
+  const discoveries = world?.discoveries || []
+  const events = world?.events || []
+
+  const currentLocation = LOCATIONS.find(
+    place => place.id === location
+  ) || LOCATIONS[0]
 
   const locationNPCs = npcs.filter(
     npc => npc.location === location
+  )
+
+  const activeGeneratedQuests = sideQuests.filter(
+    quest =>
+      quest.origin === 'generated' &&
+      quest.status === 'active'
+  )
+
+  const locationQuests = activeGeneratedQuests.filter(
+    quest =>
+      quest.investigationLocation === location
+  )
+
+  const readyToReport = activeGeneratedQuests.filter(
+    quest => {
+      const npc = npcs.find(
+        character => character._id === quest.npcId
+      )
+
+      return (
+        quest.objectives?.[1]?.completed &&
+        npc?.location === location
+      )
+    }
   )
 
   const shipmentQuest = sideQuests.find(
@@ -172,56 +189,29 @@ function Village({ gameSave, onReturnToMenu }) {
   const shipmentInvestigated =
     shipmentQuest?.objectives?.[1]?.completed === true
 
-  const activeGeneratedQuests = sideQuests.filter(
-    quest =>
-      quest.origin === 'generated' &&
-      quest.status === 'active'
-  )
-
-  const locationQuests = activeGeneratedQuests.filter(
-    quest => quest.investigationLocation === location
-  )
-
-  const discoveries = world?.discoveries || []
-  const events = world?.events || []
-
-  const shrineUnlocked =
-    questStep === 'explore_shrine' ||
-    questStep === 'return_to_elden' ||
-    questStep === 'completed'
+  const activeQuestCount = sideQuests.filter(
+    quest => quest.status === 'active'
+  ).length
 
   // =====================================
-  // LOAD WORLD DATA
-  // =====================================
-
-  const loadWorld = async () => {
-    const response = await fetch(
-      `/api/world/${saveId}`
-    )
-
-    const data = await parseResponse(response)
-
-    setWorld(data)
-    setLocation(data.location)
-
-    return data
-  }
-
-  // =====================================
-  // LOAD GAME DATA
+  // LOAD GAME
   // =====================================
 
   const loadGame = async () => {
-    const responses = await Promise.all([
-      fetch('/api/npcs'),
-      fetch(`/api/saves/${saveId}`),
-      fetch(`/api/saves/${saveId}/inventory`),
-      fetch(`/api/sidequests/${saveId}`),
-      fetch(`/api/world/${saveId}`)
-    ])
+    const urls = [
+      '/api/npcs',
+      `/api/saves/${saveId}`,
+      `/api/saves/${saveId}/inventory`,
+      `/api/sidequests/${saveId}`,
+      `/api/world/${saveId}`
+    ]
+
+    const responses = await Promise.all(
+      urls.map(url => fetch(url))
+    )
 
     const results = await Promise.all(
-      responses.map(parseResponse)
+      responses.map(readResponse)
     )
 
     setNpcs(results[0])
@@ -236,20 +226,24 @@ function Village({ gameSave, onReturnToMenu }) {
   useEffect(() => {
     let cancelled = false
 
-    const initialize = async () => {
+    async function initialize() {
       setLoading(true)
 
       try {
-        const responses = await Promise.all([
-          fetch('/api/npcs'),
-          fetch(`/api/saves/${saveId}`),
-          fetch(`/api/saves/${saveId}/inventory`),
-          fetch(`/api/sidequests/${saveId}`),
-          fetch(`/api/world/${saveId}`)
-        ])
+        const urls = [
+          '/api/npcs',
+          `/api/saves/${saveId}`,
+          `/api/saves/${saveId}/inventory`,
+          `/api/sidequests/${saveId}`,
+          `/api/world/${saveId}`
+        ]
+
+        const responses = await Promise.all(
+          urls.map(url => fetch(url))
+        )
 
         const results = await Promise.all(
-          responses.map(parseResponse)
+          responses.map(readResponse)
         )
 
         if (cancelled) return
@@ -258,7 +252,6 @@ function Village({ gameSave, onReturnToMenu }) {
         setSave(results[1])
         setInventory(results[2].inventory || [])
         setSideQuests(results[3])
-
         setWorld(results[4])
         setLocation(results[4].location)
       } catch (err) {
@@ -279,6 +272,26 @@ function Village({ gameSave, onReturnToMenu }) {
     }
   }, [saveId])
 
+  // Close journal using Escape.
+  useEffect(() => {
+    if (!journalOpen) return
+
+    const handleKey = event => {
+      if (event.key === 'Escape') {
+        setJournalOpen(false)
+      }
+    }
+
+    window.addEventListener('keydown', handleKey)
+
+    return () => {
+      window.removeEventListener(
+        'keydown',
+        handleKey
+      )
+    }
+  }, [journalOpen])
+
   // =====================================
   // TRAVEL
   // =====================================
@@ -287,8 +300,8 @@ function Village({ gameSave, onReturnToMenu }) {
     if (acting || destination === location) return
 
     setActing(true)
-    setError('')
     setNotification('')
+    setError('')
 
     try {
       const response = await fetch(
@@ -304,19 +317,12 @@ function Village({ gameSave, onReturnToMenu }) {
         }
       )
 
-      const data = await parseResponse(response)
+      const data = await readResponse(response)
 
-      setLocation(data.location)
+      await loadGame()
+
       setSelectedNPC(null)
-
-      await loadWorld()
-
       setNotification(data.message)
-
-      window.scrollTo({
-        top: 0,
-        behavior: 'smooth'
-      })
     } catch (err) {
       setError(err.message)
     } finally {
@@ -325,15 +331,15 @@ function Village({ gameSave, onReturnToMenu }) {
   }
 
   // =====================================
-  // ENVIRONMENTAL EXPLORATION
+  // ENVIRONMENTAL DISCOVERIES
   // =====================================
 
   const investigateEvent = async event => {
     if (acting || event.completed) return
 
     setActing(true)
-    setError('')
     setNotification('')
+    setError('')
 
     try {
       const response = await fetch(
@@ -349,19 +355,16 @@ function Village({ gameSave, onReturnToMenu }) {
         }
       )
 
-      const data = await parseResponse(response)
+      const data = await readResponse(response)
 
-      await loadWorld()
+      await loadGame()
 
       setRelationshipRefreshKey(
         current => current + 1
       )
 
       setNotification(
-        `${data.title}: ${data.discovery}` +
-        (data.trustAwarded
-          ? ' Your relationship with a villager has improved!'
-          : '')
+        `${data.title}: ${data.discovery}`
       )
     } catch (err) {
       setError(err.message)
@@ -393,7 +396,7 @@ function Village({ gameSave, onReturnToMenu }) {
         }
       )
 
-      const data = await parseResponse(response)
+      const data = await readResponse(response)
 
       setSelectedNPC(null)
 
@@ -426,7 +429,7 @@ function Village({ gameSave, onReturnToMenu }) {
         }
       )
 
-      const data = await parseResponse(response)
+      const data = await readResponse(response)
 
       await loadGame()
 
@@ -454,7 +457,7 @@ function Village({ gameSave, onReturnToMenu }) {
 
     if (
       action === 'investigate' &&
-      location !== quest.investigationLocation
+      quest.investigationLocation !== location
     ) {
       setError(
         `Travel to ${quest.investigationLocation} first.`
@@ -474,7 +477,7 @@ function Village({ gameSave, onReturnToMenu }) {
         }
       )
 
-      const data = await parseResponse(response)
+      const data = await readResponse(response)
 
       await loadGame()
 
@@ -495,7 +498,7 @@ function Village({ gameSave, onReturnToMenu }) {
   }
 
   // =====================================
-  // CLOSE CONVERSATION
+  // NPC CONVERSATIONS
   // =====================================
 
   const closeConversation = async () => {
@@ -513,46 +516,80 @@ function Village({ gameSave, onReturnToMenu }) {
   }
 
   // =====================================
+  // JOURNAL
+  // =====================================
+
+  const openJournal = (tab = 'quests') => {
+    setJournalTab(tab)
+    setJournalOpen(true)
+  }
+
+  // =====================================
   // RENDER
   // =====================================
 
   return (
-    <div className="village-page world-page">
+    <div className="cinematic-game">
 
-      {/* HEADER */}
+      {/* COMPACT GAME HEADER */}
 
-      <div className="village-header">
-        <div>
-          <p className="eyebrow">
-            LIVING WORLDS
-          </p>
+      <header className="cinematic-topbar">
+        <div className="cinematic-brand">
+          <span className="cinematic-brand-mark">
+            ✦
+          </span>
 
-          <h1>The Talking Village</h1>
-
-          <p className="village-subtitle">
-            Explore Eldermere. Discover its secrets.
-          </p>
+          <div>
+            <strong>Living Worlds</strong>
+            <small>The Talking Village</small>
+          </div>
         </div>
 
-        <button
-          className="village-menu-button"
-          onClick={onReturnToMenu}
-        >
-          ← Main Menu
-        </button>
-      </div>
+        <div className="cinematic-player-status">
+          <span>⚔ {save.playerName}</span>
+          <span className="cinematic-status-divider">
+            /
+          </span>
+          <span>📍 {location}</span>
+        </div>
 
-      {/* NOTIFICATION */}
+        <div className="cinematic-header-actions">
+          <button
+            type="button"
+            className="cinematic-journal-button"
+            onClick={() => openJournal('quests')}
+          >
+            📜 Journal
+            {activeQuestCount > 0 && (
+              <span className="cinematic-count">
+                {activeQuestCount}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            className="cinematic-menu-button"
+            onClick={onReturnToMenu}
+          >
+            ← Menu
+          </button>
+        </div>
+      </header>
+
+      {/* FEEDBACK */}
 
       {notification && (
         <div
-          className="quest-notification"
+          className="cinematic-notice"
           role="status"
         >
-          ✦ {notification}
+          <span>✦ {notification}</span>
 
           <button
+            type="button"
             onClick={() => setNotification('')}
+            aria-label="Dismiss notification"
           >
             ✕
           </button>
@@ -561,223 +598,218 @@ function Village({ gameSave, onReturnToMenu }) {
 
       {error && (
         <div
-          className="quest-error"
+          className="cinematic-error"
           role="alert"
         >
-          {error}
+          <span>{error}</span>
 
           <button
+            type="button"
             onClick={() => setError('')}
+            aria-label="Dismiss error"
           >
             ✕
           </button>
         </div>
       )}
-      
-      <LivingAtmosphere location={location} />
-      {/* WORLD MAP */}
 
-      <div className="world-navigation">
-        <div className="world-navigation-heading">
-          <div>
-            <p className="eyebrow">
-              EXPLORE ELDERMERE
-            </p>
+      {/* EXPLORATION LAYOUT */}
 
-            <h2>World Map</h2>
+      <div className="cinematic-layout">
+
+        {/* WORLD NAVIGATION */}
+
+        <nav
+          className="cinematic-navigation"
+          aria-label="World locations"
+        >
+          <div className="cinematic-nav-heading">
+            <small>THE WORLD</small>
+            <h2>Eldermere</h2>
           </div>
 
-          <span className="world-location-count">
-            {discoveries.length} Discoveries
-          </span>
-        </div>
+          <div className="cinematic-location-list">
+            {LOCATIONS.map(place => {
+              const unlocked =
+                world?.locations?.find(
+                  item => item.name === place.id
+                )?.unlocked ??
+                (
+                  place.id !== 'Abandoned Shrine' ||
+                  ['explore_shrine', 'return_to_elden', 'completed']
+                    .includes(questStep)
+                )
 
-        <div className="world-location-grid">
-          {LOCATIONS.map(place => {
-            const unlocked =
-              world?.locations?.find(
-                item => item.name === place.id
-              )?.unlocked ??
-              (
-                place.id !== 'Abandoned Shrine' ||
-                shrineUnlocked
+              const active = location === place.id
+
+              const hasQuest =
+                activeGeneratedQuests.some(
+                  quest =>
+                    quest.investigationLocation === place.id &&
+                    !quest.objectives?.[1]?.completed
+                )
+
+              return (
+                <button
+                  key={place.id}
+                  type="button"
+                  disabled={!unlocked || acting}
+                  className={[
+                    'cinematic-location',
+                    active ? 'active' : '',
+                    !unlocked ? 'locked' : ''
+                  ].join(' ')}
+                  onClick={() => travelTo(place.id)}
+                >
+                  <span className="cinematic-location-icon">
+                    {place.icon}
+                  </span>
+
+                  <span className="cinematic-location-text">
+                    {place.short}
+                  </span>
+
+                  {hasQuest && unlocked && (
+                    <span className="cinematic-quest-marker">
+                      ✦
+                    </span>
+                  )}
+
+                  {!unlocked && (
+                    <span className="cinematic-lock">
+                      🔒
+                    </span>
+                  )}
+                </button>
               )
+            })}
+          </div>
 
-            const active =
-              location === place.id
+          <div className="cinematic-nav-footer">
+            <span>✧ {discoveries.length} Discoveries</span>
+            <span>✦ {activeQuestCount} Active Quests</span>
+          </div>
+        </nav>
 
-            const hasQuest =
-              activeGeneratedQuests.some(
-                quest =>
-                  quest.investigationLocation === place.id &&
-                  !quest.objectives?.[1]?.completed
-              )
+        {/* MAIN ADVENTURE AREA */}
 
-            return (
+        <main className="cinematic-main">
+
+          {/* SINGLE LOCATION SCENE */}
+
+          <LivingAtmosphere location={location} />
+
+          {/* MAIN QUEST HINT */}
+
+          {questStep !== 'completed' && (
+            <div className="cinematic-objective-bar">
+              <span className="cinematic-objective-icon">
+                ✦
+              </span>
+
+              <div>
+                <small>CURRENT OBJECTIVE</small>
+                <p>{MAIN_OBJECTIVES[questStep]}</p>
+              </div>
+
               <button
-                key={place.id}
                 type="button"
-                disabled={!unlocked || acting}
-                className={
-                  active
-                    ? 'world-location active'
-                    : !unlocked
-                    ? 'world-location locked'
-                    : 'world-location'
-                }
-                onClick={() => travelTo(place.id)}
+                onClick={() => openJournal('quests')}
               >
-                <span className="world-location-icon">
-                  {place.icon}
-                </span>
-
-                <span className="world-location-name">
-                  {place.id}
-                </span>
-
-                {!unlocked && (
-                  <span className="world-location-marker">
-                    🔒
-                  </span>
-                )}
-
-                {hasQuest && unlocked && (
-                  <span className="world-location-marker quest-marker">
-                    ✦
-                  </span>
-                )}
+                View Journal →
               </button>
-            )
-          })}
-        </div>
-      </div>
+            </div>
+          )}
 
-      {/* MAIN LAYOUT */}
+          {/* AVAILABLE NPCS */}
 
-      <div className="game-layout">
-        <section className="village-main">
-
-          {/* CURRENT LOCATION */}
-
-          <div className="world-scene">
-            <div className="world-scene-symbol">
-              {currentLocation.icon}
+          <section className="cinematic-section">
+            <div className="cinematic-section-heading">
+              <div>
+                <small>THE PEOPLE OF ELDERMERE</small>
+                <h2>Nearby Characters</h2>
+              </div>
             </div>
 
-            <p className="eyebrow">
-              CURRENT LOCATION
-            </p>
+            {loading ? (
+              <p className="cinematic-empty">
+                Loading the world...
+              </p>
+            ) : locationNPCs.length > 0 ? (
+              <div className="cinematic-npc-grid">
+                {locationNPCs.map(npc => (
+                  <button
+                    type="button"
+                    key={npc._id}
+                    className="cinematic-npc-card"
+                    onClick={() => setSelectedNPC(npc)}
+                  >
+                    <span className="cinematic-npc-avatar">
+                      {npc.symbol}
+                    </span>
 
-            <h2>{location}</h2>
+                    <div>
+                      <strong>{npc.name}</strong>
+                      <small>{npc.title}</small>
+                    </div>
 
-            <h3>{currentLocation.subtitle}</h3>
+                    <span className="cinematic-npc-arrow">
+                      Speak →
+                    </span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="cinematic-empty">
+                No villagers are nearby. Explore the
+                surroundings or travel elsewhere.
+              </p>
+            )}
+          </section>
 
-            <p>{currentLocation.description}</p>
-          </div>
-
-          {/* ENVIRONMENTAL INTERACTIONS */}
+          {/* ENVIRONMENTAL EXPLORATION */}
 
           {events.length > 0 && (
-            <div className="world-quest-encounter">
-              <p className="eyebrow">
-                🔍 EXPLORE YOUR SURROUNDINGS
-              </p>
+            <section className="cinematic-section">
+              <div className="cinematic-section-heading">
+                <div>
+                  <small>SEARCH THE ENVIRONMENT</small>
+                  <h2>Points of Interest</h2>
+                </div>
+              </div>
 
-              <h3>Points of Interest</h3>
-
-              <p>
-                Examine your surroundings to discover
-                information about Eldermere.
-              </p>
-
-              <div className="world-interest-grid">
+              <div className="cinematic-interest-grid">
                 {events.map(event => (
                   <div
                     key={event.key}
-                    className={
-                      event.completed
-                        ? 'world-interest completed'
-                        : 'world-interest'
-                    }
+                    className={[
+                      'cinematic-interest',
+                      event.completed ? 'completed' : ''
+                    ].join(' ')}
                   >
-                    <span className="world-interest-icon">
+                    <span className="cinematic-interest-icon">
                       {event.symbol}
                     </span>
 
-                    <h4>{event.title}</h4>
-
+                    <h3>{event.title}</h3>
                     <p>{event.description}</p>
 
                     <button
                       type="button"
-                      className="secondary-button"
                       disabled={event.completed || acting}
-                      onClick={() =>
-                        investigateEvent(event)
-                      }
+                      onClick={() => investigateEvent(event)}
                     >
                       {event.completed
                         ? '✓ Discovered'
-                        : '🔍 Investigate'}
+                        : 'Investigate →'}
                     </button>
                   </div>
                 ))}
               </div>
-            </div>
+            </section>
           )}
 
-          {/* NPC ENCOUNTERS */}
-
-          {loading ? (
-            <div className="npc-loading">
-              Loading the world...
-            </div>
-          ) : locationNPCs.length > 0 ? (
-            <div className="world-encounters">
-              <h3>✦ Characters Here</h3>
-
-              <div className="npc-grid">
-                {locationNPCs.map(npc => (
-                  <button
-                    key={npc._id}
-                    className="npc-card"
-                    onClick={() => setSelectedNPC(npc)}
-                  >
-                    <div
-                      className={`npc-art ${npc.name.toLowerCase()}`}
-                    >
-                      <span>{npc.symbol}</span>
-                    </div>
-
-                    <div className="npc-info">
-                      <span className="npc-location">
-                        {npc.location}
-                      </span>
-
-                      <h3>{npc.name}</h3>
-
-                      <p className="npc-title">
-                        {npc.title}
-                      </p>
-
-                      <span className="npc-action">
-                        Speak with {npc.name} →
-                      </span>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <div className="world-empty">
-              <p>
-                No villagers are waiting here.
-                Explore the surroundings or travel onward.
-              </p>
-            </div>
-          )}
-
-          {/* GENERATED QUEST LOCATIONS */}
+          {/* GENERATED QUEST INVESTIGATIONS */}
 
           {locationQuests.map(quest => {
             const investigated =
@@ -788,20 +820,17 @@ function Village({ gameSave, onReturnToMenu }) {
             )
 
             return (
-              <div
+              <section
                 key={quest._id}
-                className="world-quest-encounter"
+                className="cinematic-quest-scene"
               >
-                <p className="eyebrow">
-                  ✨ AI ADVENTURE
-                </p>
-
-                <h3>{quest.title}</h3>
+                <small>✨ AI ADVENTURE</small>
+                <h2>{quest.title}</h2>
                 <p>{quest.description}</p>
 
                 {!investigated ? (
                   <button
-                    className="primary-button"
+                    type="button"
                     disabled={acting}
                     onClick={() =>
                       performGeneratedAction(
@@ -813,19 +842,14 @@ function Village({ gameSave, onReturnToMenu }) {
                     🔍 Investigate {location}
                   </button>
                 ) : (
-                  <div className="world-clue">
-                    <h4>🔎 Quest Evidence</h4>
-
-                    <p>{quest.evidence}</p>
-
-                    <p>
-                      Return to {questGiver?.name || 'the quest giver'}
-                      {' '}to discuss your discovery.
-                    </p>
+                  <>
+                    <div className="cinematic-evidence">
+                      <strong>Discovered Evidence</strong>
+                      <p>{quest.evidence}</p>
+                    </div>
 
                     <button
-                      className="secondary-button"
-                      disabled={acting}
+                      type="button"
                       onClick={() =>
                         travelTo(
                           questGiver?.location ||
@@ -833,134 +857,112 @@ function Village({ gameSave, onReturnToMenu }) {
                         )
                       }
                     >
-                      Return to Quest Giver →
+                      Return to {questGiver?.name || 'Quest Giver'} →
                     </button>
-                  </div>
+                  </>
                 )}
-              </div>
+              </section>
             )
           })}
 
-          {/* GENERATED QUEST REPORTING */}
+          {/* GENERATED QUEST REPORTS */}
 
-          {activeGeneratedQuests
-            .filter(quest => {
-              const questGiver = npcs.find(
-                npc => npc._id === quest.npcId
-              )
+          {readyToReport.map(quest => {
+            const questGiver = npcs.find(
+              npc => npc._id === quest.npcId
+            )
 
-              return (
-                quest.objectives?.[1]?.completed &&
-                questGiver?.location === location
-              )
-            })
-            .map(quest => {
-              const questGiver = npcs.find(
-                npc => npc._id === quest.npcId
-              )
+            return (
+              <section
+                key={`report-${quest._id}`}
+                className="cinematic-quest-scene"
+              >
+                <small>QUEST READY TO REPORT</small>
+                <h2>{quest.title}</h2>
 
-              return (
-                <div
-                  key={`report-${quest._id}`}
-                  className="world-quest-encounter"
-                >
-                  <p className="eyebrow">
-                    QUEST READY TO REPORT
-                  </p>
+                <p>
+                  Discuss your discovery with {questGiver?.name}
+                  {' '}before completing the quest.
+                </p>
 
-                  <h3>{quest.title}</h3>
-
-                  <div className="world-clue">
-                    <p>{quest.evidence}</p>
-                  </div>
-
-                  <div className="world-action-row">
-                    <button
-                      className="secondary-button"
-                      onClick={() =>
-                        setSelectedNPC(questGiver)
-                      }
-                    >
-                      💬 Speak with {questGiver?.name}
-                    </button>
-
-                    <button
-                      className="primary-button"
-                      disabled={acting}
-                      onClick={() =>
-                        performGeneratedAction(
-                          quest,
-                          'report'
-                        )
-                      }
-                    >
-                      📜 Complete Quest
-                    </button>
-                  </div>
-
-                  <p>
-                    Discuss your findings with the
-                    quest giver before completing.
-                  </p>
+                <div className="cinematic-evidence">
+                  <p>{quest.evidence}</p>
                 </div>
-              )
-            })}
+
+                <div className="cinematic-action-row">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedNPC(questGiver)}
+                  >
+                    💬 Speak with {questGiver?.name}
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={acting}
+                    onClick={() =>
+                      performGeneratedAction(
+                        quest,
+                        'report'
+                      )
+                    }
+                  >
+                    📜 Complete Quest
+                  </button>
+                </div>
+              </section>
+            )
+          })}
 
           {/* MISSING SHIPMENT */}
 
           {shipmentActive &&
             location === 'Forest Road' && (
-              <div className="forest-road">
-                <div className="forest-road-art">
-                  🌲 🛤️ 🌲
-                </div>
-
-                <h3>The Missing Shipment</h3>
+              <section className="cinematic-quest-scene">
+                <small>✦ SIDE QUEST</small>
+                <h2>The Missing Shipment</h2>
 
                 {!shipmentInvestigated ? (
                   <>
                     <p>
-                      Investigate the abandoned trade
-                      route and search for clues.
+                      Search the abandoned trade route
+                      for evidence of Garrick's missing wagon.
                     </p>
 
                     <button
-                      className="primary-button"
+                      type="button"
                       disabled={acting}
                       onClick={() =>
                         performSideQuestAction('investigate')
                       }
                     >
-                      🔍 Investigate Forest Road
+                      🔍 Investigate the Road
                     </button>
                   </>
                 ) : (
-                  <div className="world-clue">
-                    <h4>Evidence Discovered</h4>
-
+                  <div className="cinematic-evidence">
+                    <strong>Evidence Discovered</strong>
                     <p>{shipmentQuest.evidence}</p>
-
-                    <p>
-                      Return to Garrick at the
-                      Trading Post.
-                    </p>
+                    <p>Return to Garrick at the Trading Post.</p>
                   </div>
                 )}
-              </div>
+              </section>
             )}
 
           {shipmentActive &&
             shipmentInvestigated &&
             location === 'Trading Post' && (
-              <div className="world-quest-encounter">
-                <h3>The Missing Shipment</h3>
+              <section className="cinematic-quest-scene">
+                <small>QUEST READY TO REPORT</small>
+                <h2>The Missing Shipment</h2>
 
                 <p>
-                  Report your findings to Garrick.
+                  Tell Garrick what you discovered
+                  near the old mill and creek.
                 </p>
 
                 <button
-                  className="primary-button"
+                  type="button"
                   disabled={acting}
                   onClick={() =>
                     performSideQuestAction('report')
@@ -968,27 +970,25 @@ function Village({ gameSave, onReturnToMenu }) {
                 >
                   📜 Report Findings
                 </button>
-              </div>
+              </section>
             )}
 
-          {/* ABANDONED SHRINE */}
+          {/* MAIN QUEST SHRINE */}
 
           {location === 'Abandoned Shrine' &&
             questStep === 'explore_shrine' && (
-              <div className="forest-location">
-                <span className="forest-symbol">
-                  🔮
-                </span>
-
-                <h3>The Ancient Relic</h3>
+              <section className="cinematic-quest-scene">
+                <small>✦ MAIN QUEST</small>
+                <h2>The Ancient Relic</h2>
 
                 <p>
-                  A glowing crystal rests upon
-                  the ancient altar.
+                  A mysterious crystal rests upon
+                  the ancient altar, emitting a
+                  faint blue glow.
                 </p>
 
                 <button
-                  className="primary-button"
+                  type="button"
                   disabled={acting}
                   onClick={() =>
                     performQuestAction('collect_relic')
@@ -996,208 +996,217 @@ function Village({ gameSave, onReturnToMenu }) {
                 >
                   🔮 Recover Ancient Relic
                 </button>
-              </div>
+              </section>
             )}
 
-        </section>
+        </main>
+      </div>
 
-        {/* SIDEBAR */}
+      {/* JOURNAL OVERLAY */}
 
-        <aside className="game-sidebar">
+      {journalOpen && (
+        <div
+          className="cinematic-journal-overlay"
+          onClick={() => setJournalOpen(false)}
+        >
+          <div
+            className="cinematic-journal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Adventurer Journal"
+            onClick={event => event.stopPropagation()}
+          >
+            <div className="cinematic-journal-header">
+              <div>
+                <small>THE ADVENTURER'S RECORD</small>
+                <h2>Journal</h2>
+              </div>
 
-          {/* PLAYER */}
-
-          <div className="sidebar-panel">
-            <h3>⚔ Adventurer</h3>
-
-            <p>
-              <strong>Name</strong>
-              <span>{save.playerName}</span>
-            </p>
-
-            <p>
-              <strong>Location</strong>
-              <span>{location}</span>
-            </p>
-
-            <p>
-              <strong>Discoveries</strong>
-              <span>{discoveries.length}</span>
-            </p>
-          </div>
-
-          {/* MAIN QUEST */}
-
-          <div className="sidebar-panel">
-            <h3>📜 Main Quest</h3>
-
-            <div className="quest-name">
-              The Whispering Forest
+              <button
+                type="button"
+                onClick={() => setJournalOpen(false)}
+                aria-label="Close journal"
+              >
+                ✕
+              </button>
             </div>
 
-            <div className="quest-status">
-              Status: {(save.questStatus || 'not_started')
-                .replaceAll('_', ' ')}
+            <div className="cinematic-journal-tabs">
+              {JOURNAL_TABS.map(tab => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  className={
+                    journalTab === tab.id
+                      ? 'active'
+                      : ''
+                  }
+                  onClick={() => setJournalTab(tab.id)}
+                >
+                  {tab.icon} {tab.label}
+                </button>
+              ))}
             </div>
 
-            <p className="sidebar-description">
-              {mainObjectives[questStep]}
-            </p>
+            <div className="cinematic-journal-body">
 
-            <div className="quest-progress">
-              {mainSteps.slice(0, -1).map(
-                (step, index) => {
-                  const complete =
-                    mainSteps.indexOf(questStep) > index
+              {/* QUESTS */}
 
-                  return (
-                    <div
-                      key={step}
-                      className={
-                        complete
-                          ? 'quest-step done'
-                          : step === questStep
-                          ? 'quest-step current'
-                          : 'quest-step'
-                      }
-                    >
-                      {complete ? '✓' : '○'}
-                      <span>{mainObjectives[step]}</span>
-                    </div>
-                  )
-                }
-              )}
-            </div>
-          </div>
+              {journalTab === 'quests' && (
+                <div className="cinematic-journal-content">
+                  <div className="cinematic-journal-card">
+                    <small>MAIN QUEST</small>
+                    <h3>The Whispering Forest</h3>
 
-          {/* SIDE QUESTS */}
+                    <p className="cinematic-muted">
+                      {MAIN_OBJECTIVES[questStep]}
+                    </p>
 
-          <div className="sidebar-panel">
-            <h3>✦ Quest Journal</h3>
+                    <div className="cinematic-quest-steps">
+                      {QUEST_STEPS.slice(0, -1).map(
+                        (step, index) => {
+                          const completed =
+                            QUEST_STEPS.indexOf(questStep) > index
 
-            {sideQuests.length === 0 ? (
-              <p className="sidebar-description">
-                No side quests discovered yet.
-              </p>
-            ) : (
-              <div className="journal-sidequests">
-                {sideQuests.map(quest => (
-                  <div
-                    key={quest._id}
-                    className="journal-sidequest"
-                  >
-                    <h4>
-                      {quest.origin === 'generated'
-                        ? '✨ '
-                        : '✦ '}
-                      {quest.title}
-                    </h4>
-
-                    <span
-                      className={`journal-status ${quest.status}`}
-                    >
-                      {quest.status}
-                    </span>
-
-                    <div className="journal-objectives">
-                      {quest.objectives.map(
-                        (objective, index) => (
-                          <div key={index}>
-                            {objective.completed
-                              ? '✓'
-                              : '○'}
-                            {' '}
-                            {objective.description}
-                          </div>
-                        )
+                          return (
+                            <p key={step}>
+                              {completed ? '✓' : '○'}
+                              {' '}
+                              {MAIN_OBJECTIVES[step]}
+                            </p>
+                          )
+                        }
                       )}
                     </div>
                   </div>
-                ))}
-              </div>
-            )}
+
+                  <h3 className="cinematic-journal-subtitle">
+                    Side Quests
+                  </h3>
+
+                  {sideQuests.length === 0 ? (
+                    <p className="cinematic-muted">
+                      No side quests discovered yet.
+                    </p>
+                  ) : (
+                    sideQuests.map(quest => (
+                      <div
+                        key={quest._id}
+                        className="cinematic-journal-card"
+                      >
+                        <small>
+                          {quest.origin === 'generated'
+                            ? '✨ AI ADVENTURE'
+                            : '✦ SIDE QUEST'}
+                        </small>
+
+                        <h3>{quest.title}</h3>
+
+                        <span className="cinematic-quest-status">
+                          {quest.status}
+                        </span>
+
+                        <p>{quest.description}</p>
+
+                        {quest.objectives.map(
+                          (objective, index) => (
+                            <p
+                              key={index}
+                              className="cinematic-objective-line"
+                            >
+                              {objective.completed
+                                ? '✓'
+                                : '○'}
+                              {' '}
+                              {objective.description}
+                            </p>
+                          )
+                        )}
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+
+              {/* INVENTORY */}
+
+              {journalTab === 'inventory' && (
+                <div className="cinematic-journal-content">
+                  <h3>🎒 Your Inventory</h3>
+
+                  {inventory.length === 0 ? (
+                    <p className="cinematic-muted">
+                      Your inventory is empty.
+                    </p>
+                  ) : (
+                    inventory.map(item => (
+                      <div
+                        key={item._id}
+                        className="cinematic-inventory-item"
+                      >
+                        <span>{item.symbol}</span>
+
+                        <div>
+                          <strong>{item.name}</strong>
+                          <p>{item.description}</p>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+
+              {/* DISCOVERIES */}
+
+              {journalTab === 'discoveries' && (
+                <div className="cinematic-journal-content">
+                  <h3>🔎 Discoveries</h3>
+
+                  {discoveries.length === 0 ? (
+                    <p className="cinematic-muted">
+                      Nothing discovered yet.
+                    </p>
+                  ) : (
+                    discoveries.map(key => (
+                      <div
+                        key={key}
+                        className="cinematic-discovery-item"
+                      >
+                        ✦ {key.replaceAll('_', ' ')}
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+
+              {/* RELATIONSHIPS */}
+
+              {journalTab === 'relationships' && (
+                <div className="cinematic-journal-content">
+                  <RelationshipPanel
+                    gameSaveId={saveId}
+                    refreshKey={relationshipRefreshKey}
+                  />
+                </div>
+              )}
+
+            </div>
           </div>
+        </div>
+      )}
 
-          {/* DISCOVERIES */}
-
-          <div className="sidebar-panel">
-            <h3>🔎 Discoveries</h3>
-
-            {discoveries.length === 0 ? (
-              <p className="sidebar-description">
-                You haven't discovered anything yet.
-              </p>
-            ) : (
-              <div className="world-discoveries">
-                {discoveries.map(key => (
-                  <div
-                    key={key}
-                    className="world-discovery-item"
-                  >
-                    ✓ {key.replaceAll('_', ' ')}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* INVENTORY */}
-
-          <div className="sidebar-panel">
-            <h3>🎒 Inventory</h3>
-
-            {inventory.length === 0 ? (
-              <p className="sidebar-description">
-                Your inventory is empty.
-              </p>
-            ) : (
-              <div className="inventory-list">
-                {inventory.map(item => (
-                  <div
-                    key={item._id}
-                    className="inventory-item"
-                    title={item.description}
-                  >
-                    <span className="inventory-symbol">
-                      {item.symbol}
-                    </span>
-
-                    <div className="inventory-details">
-                      <strong>{item.name}</strong>
-
-                      <span>
-                        {item.questItem
-                          ? 'Quest Item'
-                          : item.type}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-        </aside>
-      </div>
-
-      {/* RELATIONSHIP PANEL */}
-
-      <RelationshipPanel
-        gameSaveId={save._id}
-        refreshKey={relationshipRefreshKey}
-      />
-
-      {/* NPC CONVERSATION */}
+      {/* NPC CHAT */}
 
       {selectedNPC && (
         <NPCChat
           npc={selectedNPC}
-          gameSaveId={save._id}
+          gameSaveId={saveId}
           questStep={questStep}
           onQuestAction={performQuestAction}
           onClose={closeConversation}
         />
       )}
+
     </div>
   )
 }
