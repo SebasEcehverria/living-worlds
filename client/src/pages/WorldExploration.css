@@ -1,0 +1,291 @@
+/* ==========================================
+   LIVING WORLDS - WORLD EXPLORATION
+   ========================================== */
+
+   .world-page {
+    min-height: 100vh;
+  }
+  
+  /* WORLD NAVIGATION */
+  
+  .world-navigation {
+    margin-bottom: 28px;
+    padding: 24px;
+    background: #182820;
+    border: 1px solid #52634b;
+    border-radius: 12px;
+  }
+  
+  .world-navigation-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    margin-bottom: 20px;
+  }
+  
+  .world-navigation-heading h2 {
+    margin: 5px 0 0;
+    font-family: 'Cinzel', Georgia, serif;
+    color: #e8dfca;
+    font-size: 25px;
+  }
+  
+  .world-location-count {
+    color: #d8b76b;
+    font-size: 12px;
+  }
+  
+  /* LOCATION BUTTONS */
+  
+  .world-location-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+  
+  .world-location {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  
+    min-height: 115px;
+    padding: 18px;
+  
+    background: #22372b;
+    border: 1px solid #4b6251;
+    border-radius: 9px;
+  
+    color: #d9e0d1;
+    cursor: pointer;
+  
+    transition:
+      background 0.2s ease,
+      border-color 0.2s ease,
+      transform 0.2s ease;
+  }
+  
+  .world-location:hover:not(:disabled) {
+    background: #2c4937;
+    border-color: #d8b76b;
+    transform: translateY(-3px);
+  }
+  
+  .world-location.active {
+    background: #39452e;
+    border: 2px solid #d8b76b;
+  }
+  
+  .world-location.locked {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  
+  .world-location-icon {
+    font-size: 35px;
+    margin-bottom: 12px;
+  }
+  
+  .world-location-name {
+    font-family: 'Cinzel', Georgia, serif;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: center;
+  }
+  
+  .world-location-marker {
+    position: absolute;
+    top: 9px;
+    right: 11px;
+    font-size: 13px;
+  }
+  
+  .quest-marker {
+    color: #e8bd52;
+    font-size: 19px;
+  }
+  
+  /* CURRENT LOCATION */
+  
+  .world-scene {
+    min-height: 300px;
+    padding: 45px 35px;
+    margin-bottom: 25px;
+  
+    background:
+      radial-gradient(
+        circle at center,
+        #284535 0%,
+        #1a3025 70%
+      );
+  
+    border: 1px solid #66704c;
+    border-radius: 12px;
+  
+    text-align: center;
+  }
+  
+  .world-scene-symbol {
+    font-size: 72px;
+    margin-bottom: 20px;
+  }
+  
+  .world-scene h2 {
+    margin: 10px 0;
+    color: #e8c878;
+    font-family: 'Cinzel', Georgia, serif;
+    font-size: 30px;
+  }
+  
+  .world-scene h3 {
+    margin: 10px 0 20px;
+    color: #c0cbb7;
+    font-size: 14px;
+    font-weight: 400;
+  }
+  
+  .world-scene p:last-child {
+    max-width: 650px;
+    margin: 0 auto;
+    color: #c2d0bb;
+    line-height: 1.8;
+  }
+  
+  /* CHARACTER ENCOUNTERS */
+  
+  .world-encounters {
+    margin-bottom: 28px;
+  }
+  
+  .world-encounters > h3 {
+    margin-bottom: 18px;
+    color: #d8b76b;
+    font-family: 'Cinzel', Georgia, serif;
+    font-size: 19px;
+  }
+  
+  .world-empty {
+    padding: 25px;
+    background: #19291f;
+    border: 1px solid #465c48;
+    border-radius: 9px;
+    color: #aebfac;
+    text-align: center;
+  }
+  
+  /* QUEST ENCOUNTERS */
+  
+  .world-quest-encounter {
+    margin-bottom: 25px;
+    padding: 25px;
+  
+    background: #24382c;
+    border: 1px solid #9b844e;
+    border-radius: 10px;
+  }
+  
+  .world-quest-encounter h3 {
+    margin: 12px 0;
+    font-family: 'Cinzel', Georgia, serif;
+    color: #e5cc85;
+    font-size: 23px;
+  }
+  
+  .world-quest-encounter > p {
+    color: #cad4c5;
+    line-height: 1.8;
+  }
+  
+  .world-quest-encounter button {
+    margin-top: 12px;
+  }
+  
+  /* EVIDENCE */
+  
+  .world-clue {
+    margin-top: 20px;
+    padding: 18px;
+    background: #15261d;
+    border: 1px solid #617c57;
+    border-radius: 8px;
+  }
+  
+  .world-clue h4 {
+    color: #d8b76b;
+    margin: 0 0 10px;
+  }
+  
+  .world-clue p {
+    color: #cbd8c5;
+    line-height: 1.7;
+  }
+  
+  .world-action-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 15px;
+  }
+  
+  .world-action-row button {
+    flex: 1;
+    min-width: 180px;
+  }
+  
+  /* JOURNAL */
+  
+  .world-journal-location {
+    margin: 10px 0;
+    font-size: 11px;
+    color: #d8b76b;
+  }
+  
+  /* RESPONSIVE */
+  
+  @media (max-width: 900px) {
+    .world-location-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  
+    .world-navigation {
+      padding: 18px;
+    }
+  }
+  
+  @media (max-width: 550px) {
+    .world-location-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+  
+    .world-location {
+      min-height: 95px;
+      padding: 12px 8px;
+    }
+  
+    .world-location-icon {
+      font-size: 28px;
+    }
+  
+    .world-location-name {
+      font-size: 11px;
+    }
+  
+    .world-scene {
+      padding: 30px 15px;
+    }
+  
+    .world-scene h2 {
+      font-size: 23px;
+    }
+  
+    .world-navigation-heading h2 {
+      font-size: 21px;
+    }
+  
+    .world-quest-encounter {
+      padding: 18px;
+    }
+  }

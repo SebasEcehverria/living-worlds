@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import './NPCChat.css'
 import './SideQuests.css'
+import './DialogueChoices.css'
 
 const npcActions = {
   meet_elden: {
@@ -25,13 +26,162 @@ const npcActions = {
   }
 }
 
-const suggestedTopics = {
+const npcDialogue = {
+  Garrick: [
+    {
+      icon: '💬',
+      label: 'Ask about rumors',
+      text: 'Garrick, have you heard any interesting rumors around Eldermere?'
+    },
+    {
+      icon: '🛒',
+      label: 'Ask about the village',
+      text: 'How has business been lately? Has anything unusual happened in the village?'
+    },
+    {
+      icon: '🤝',
+      label: 'Get to know Garrick',
+      text: 'How long have you lived in Eldermere? Tell me about yourself.'
+    }
+  ],
+
+  Lyra: [
+    {
+      icon: '🌲',
+      label: 'Ask about the forest',
+      text: 'Lyra, what have you discovered during your patrols of the Whispering Forest?'
+    },
+    {
+      icon: '🏹',
+      label: 'Ask about dangers',
+      text: 'What dangers should I prepare for before exploring beyond Eldermere?'
+    },
+    {
+      icon: '🤝',
+      label: 'Earn her trust',
+      text: 'I want to help protect Eldermere. What can I do to prove you can trust me?'
+    }
+  ],
+
+  Elden: [
+    {
+      icon: '📜',
+      label: 'Ask about ancient history',
+      text: 'Elden, what can you tell me about the ancient history of Eldermere?'
+    },
+    {
+      icon: '🔮',
+      label: 'Ask about the Heart',
+      text: 'What do you believe the Heart of the World really is?'
+    },
+    {
+      icon: '🤝',
+      label: 'Get to know Elden',
+      text: 'How did you become interested in studying the ancient mysteries of this village?'
+    }
+  ]
+}
+
+const adventureTopics = {
   Garrick:
-    'Do you have any mysterious trading problems or unusual rumors I could investigate?',
+    'Garrick, do you have any unusual trading problems or village mysteries I could investigate?',
   Lyra:
-    'Have you discovered anything strange in the forest that needs investigating?',
+    'Lyra, have you discovered anything strange during your patrols that needs investigating?',
   Elden:
-    'Is there another ancient mystery in Eldermere that I could help you investigate?'
+    'Elden, is there another ancient mystery in Eldermere that I could help investigate?'
+}
+
+function createDialogueChoices(npc, quests) {
+  const choices = []
+
+  const activeGenerated = quests.find(
+    quest =>
+      quest.origin === 'generated' &&
+      quest.status === 'active'
+  )
+
+  if (activeGenerated) {
+    const investigated =
+      activeGenerated.objectives?.[1]?.completed
+
+    if (investigated && activeGenerated.evidence) {
+      choices.push({
+        icon: '🔎',
+        label: 'Report discovered evidence',
+        text:
+          `${npc.name}, I investigated ` +
+          `${activeGenerated.investigationLocation} ` +
+          `and found this evidence: ${activeGenerated.evidence} ` +
+          'What do you think it means?',
+        special: true
+      })
+    } else {
+      choices.push({
+        icon: '📍',
+        label: 'Discuss current quest',
+        text:
+          `${npc.name}, can you tell me more about ` +
+          `the quest "${activeGenerated.title}"? ` +
+          'What should I look for?',
+        special: true
+      })
+    }
+  }
+
+  const activeScripted = quests.find(
+    quest =>
+      quest.origin !== 'generated' &&
+      quest.status === 'active'
+  )
+
+  if (activeScripted) {
+    choices.push({
+      icon: '📋',
+      label: 'Discuss active quest',
+      text:
+        `${npc.name}, let's discuss the quest ` +
+        `"${activeScripted.title}". ` +
+        'What should I do next?',
+      special: true
+    })
+  }
+
+  const completedQuest = [...quests]
+    .reverse()
+    .find(quest => quest.status === 'completed')
+
+  if (completedQuest && choices.length < 3) {
+    choices.push({
+      icon: '🏆',
+      label: 'Discuss past adventures',
+      text:
+        `${npc.name}, do you remember when I helped ` +
+        `you complete "${completedQuest.title}"?`,
+      special: true
+    })
+  }
+
+  const defaults = npcDialogue[npc.name] || []
+
+  for (const option of defaults) {
+    if (choices.length >= 4) break
+
+    choices.push(option)
+  }
+
+  return choices.slice(0, 4)
+}
+
+async function readResponse(response) {
+  const data = await response.json()
+
+  if (!response.ok) {
+    throw new Error(
+      data.error || 'Something went wrong.'
+    )
+  }
+
+  return data
 }
 
 function NPCChat({
@@ -47,16 +197,14 @@ function NPCChat({
 
   const [loading, setLoading] = useState(true)
   const [sending, setSending] = useState(false)
-  const [accepting, setAccepting] = useState(false)
   const [generating, setGenerating] = useState(false)
+  const [accepting, setAccepting] = useState(false)
   const [questActing, setQuestActing] = useState(false)
 
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
   const messagesEndRef = useRef(null)
-
-  const npcClass = npc.name.toLowerCase()
 
   const mainQuestAction = npcActions[questStep]
 
@@ -66,26 +214,21 @@ function NPCChat({
   const busy =
     loading ||
     sending ||
-    accepting ||
     generating ||
+    accepting ||
     questActing
 
-  // =====================================
-  // LOAD CONVERSATION AND QUESTS
-  // =====================================
+  const choices = useMemo(
+    () => createDialogueChoices(npc, quests),
+    [npc, quests]
+  )
 
   const loadConversation = async () => {
     const response = await fetch(
       `/api/conversations/${gameSaveId}/${npc._id}`
     )
 
-    if (!response.ok) {
-      throw new Error(
-        'Failed to load conversation.'
-      )
-    }
-
-    const data = await response.json()
+    const data = await readResponse(response)
 
     setMessages(data.messages || [])
     setQuests(data.quests || [])
@@ -93,10 +236,14 @@ function NPCChat({
     return data
   }
 
+  // =====================================
+  // LOAD CONVERSATION
+  // =====================================
+
   useEffect(() => {
     let cancelled = false
 
-    const initialize = async () => {
+    async function initialize() {
       setLoading(true)
       setError('')
 
@@ -105,26 +252,16 @@ function NPCChat({
           `/api/conversations/${gameSaveId}/${npc._id}`
         )
 
-        if (!response.ok) {
-          throw new Error(
-            'Failed to load conversation.'
-          )
-        }
-
-        const data = await response.json()
+        const data = await readResponse(response)
 
         if (!cancelled) {
           setMessages(data.messages || [])
           setQuests(data.quests || [])
         }
       } catch (err) {
-        if (!cancelled) {
-          setError(err.message)
-        }
+        if (!cancelled) setError(err.message)
       } finally {
-        if (!cancelled) {
-          setLoading(false)
-        }
+        if (!cancelled) setLoading(false)
       }
     }
 
@@ -142,17 +279,13 @@ function NPCChat({
   }, [messages])
 
   // =====================================
-  // SEND MESSAGE TO NPC
+  // SEND PLAYER MESSAGE
   // =====================================
 
-  const sendMessage = async (event) => {
-    event.preventDefault()
+  const sendMessage = async (text) => {
+    const message = text.trim()
 
-    const text = input.trim()
-
-    if (!text || busy) {
-      return
-    }
+    if (!message || busy) return
 
     setSending(true)
     setError('')
@@ -166,30 +299,21 @@ function NPCChat({
           headers: {
             'Content-Type': 'application/json'
           },
-          body: JSON.stringify({
-            message: text
-          })
+          body: JSON.stringify({ message })
         }
       )
 
-      const data = await response.json()
-
-      if (!response.ok) {
-        throw new Error(
-          data.error || 'Message failed.'
-        )
-      }
+      const data = await readResponse(response)
 
       setMessages(data.messages || [])
       setQuests(data.quests || [])
       setInput('')
 
       if (
-        data.discoveredQuest &&
-        data.discoveredQuest.status === 'discovered'
+        data.discoveredQuest?.status === 'discovered'
       ) {
         setNotice(
-          `New quest discovered: ${data.discoveredQuest.title}`
+          `Quest discovered: ${data.discoveredQuest.title}`
         )
       }
     } catch (err) {
@@ -200,23 +324,26 @@ function NPCChat({
     }
   }
 
+  const handleSubmit = event => {
+    event.preventDefault()
+    sendMessage(input)
+  }
+
   // =====================================
-  // GENERATE AN AI SIDE QUEST
+  // GENERATE AN ADVENTURE
   // =====================================
 
   const generateAdventure = async () => {
-    if (busy) {
-      return
-    }
-
-    const topic =
-      input.trim() ||
-      suggestedTopics[npc.name] ||
-      `Do you have an adventure I could help you with, ${npc.name}?`
+    if (busy) return
 
     setGenerating(true)
     setError('')
     setNotice('')
+
+    const topic =
+      input.trim().slice(0, 350) ||
+      adventureTopics[npc.name] ||
+      `Do you have a new adventure for me, ${npc.name}?`
 
     try {
       const response = await fetch(
@@ -226,34 +353,21 @@ function NPCChat({
           headers: {
             'Content-Type': 'application/json'
           },
-          body: JSON.stringify({
-            topic
-          })
+          body: JSON.stringify({ topic })
         }
       )
 
-      const data = await response.json()
-
-      if (!response.ok) {
-        throw new Error(
-          data.error ||
-          'Could not generate an adventure.'
-        )
-      }
+      const data = await readResponse(response)
 
       await loadConversation()
 
       setInput('')
 
-      if (data.reused) {
-        setNotice(
-          `${npc.name} already has an unfinished adventure for you: ${data.quest.title}`
-        )
-      } else {
-        setNotice(
-          `New AI adventure discovered: ${data.quest.title}!`
-        )
-      }
+      setNotice(
+        data.reused
+          ? `You already have an unfinished adventure: ${data.quest.title}`
+          : `New AI adventure discovered: ${data.quest.title}`
+      )
     } catch (err) {
       console.error(err)
       setError(err.message)
@@ -263,37 +377,27 @@ function NPCChat({
   }
 
   // =====================================
-  // ACCEPT SIDE QUEST
+  // ACCEPT QUEST
   // =====================================
 
-  const acceptQuest = async (quest) => {
-    if (busy) {
-      return
-    }
+  const acceptQuest = async quest => {
+    if (busy) return
 
     setAccepting(true)
     setError('')
     setNotice('')
 
-    try {
-      const isGenerated =
-        quest.origin === 'generated'
-
-      const url = isGenerated
+    const url =
+      quest.origin === 'generated'
         ? `/api/generatedquests/${gameSaveId}/${quest.questKey}/accept`
         : `/api/conversations/${gameSaveId}/${npc._id}/quests/${quest.questKey}/accept`
 
+    try {
       const response = await fetch(url, {
         method: 'POST'
       })
 
-      const data = await response.json()
-
-      if (!response.ok) {
-        throw new Error(
-          data.error || 'Could not accept quest.'
-        )
-      }
+      const data = await readResponse(response)
 
       setQuests(current =>
         current.map(item =>
@@ -320,9 +424,7 @@ function NPCChat({
     quest,
     action
   ) => {
-    if (busy) {
-      return
-    }
+    if (busy) return
 
     setQuestActing(true)
     setError('')
@@ -331,18 +433,10 @@ function NPCChat({
     try {
       const response = await fetch(
         `/api/generatedquests/${gameSaveId}/${quest.questKey}/${action}`,
-        {
-          method: 'POST'
-        }
+        { method: 'POST' }
       )
 
-      const data = await response.json()
-
-      if (!response.ok) {
-        throw new Error(
-          data.error || 'Quest action failed.'
-        )
-      }
+      const data = await readResponse(response)
 
       setQuests(current =>
         current.map(item =>
@@ -352,18 +446,13 @@ function NPCChat({
         )
       )
 
-      setNotice(data.message)
-
       if (action === 'investigate') {
         setNotice(
-          `Evidence discovered! ${data.evidence}`
+          `Evidence discovered: ${data.evidence}`
         )
-      }
-
-      if (action === 'report') {
-        await loadConversation()
+      } else {
         setNotice(
-          `Quest completed: ${data.quest.title}! You earned ${data.quest.rewardTrust} trust with ${npc.name}.`
+          `Quest completed! You earned ${data.quest.rewardTrust} trust with ${npc.name}.`
         )
       }
     } catch (err) {
@@ -375,7 +464,7 @@ function NPCChat({
   }
 
   // =====================================
-  // RENDER
+  // INTERFACE
   // =====================================
 
   return (
@@ -391,23 +480,21 @@ function NPCChat({
         onClick={event => event.stopPropagation()}
       >
 
-        {/* NPC HEADER */}
+        {/* CHARACTER HEADER */}
 
         <div className="chat-header">
-          <div className={`chat-avatar ${npcClass}`}>
+          <div
+            className={`chat-avatar ${npc.name.toLowerCase()}`}
+          >
             {npc.symbol}
           </div>
 
           <div className="chat-character">
             <h2>{npc.name}</h2>
-
-            <p>
-              {npc.title} • {npc.location}
-            </p>
+            <p>{npc.title} • {npc.location}</p>
           </div>
 
           <button
-            type="button"
             className="chat-close"
             onClick={onClose}
             aria-label="Close conversation"
@@ -416,7 +503,7 @@ function NPCChat({
           </button>
         </div>
 
-        {/* CONVERSATION */}
+        {/* CONVERSATION HISTORY */}
 
         <div className="chat-messages">
           {loading ? (
@@ -428,9 +515,7 @@ function NPCChat({
               {messages.length === 0 && (
                 <div className="chat-introduction">
                   <span>{npc.symbol}</span>
-
                   <h3>{npc.name}</h3>
-
                   <p>{npc.description}</p>
 
                   <div className="chat-greeting">
@@ -466,8 +551,7 @@ function NPCChat({
 
               {generating && (
                 <p className="chat-notice">
-                  ✨ {npc.name} is preparing a new adventure...
-                  This may take a minute.
+                  ✨ {npc.name} is creating an adventure...
                 </p>
               )}
 
@@ -488,20 +572,17 @@ function NPCChat({
         )}
 
         {error && (
-          <p
-            className="chat-error"
-            role="alert"
-          >
+          <p className="chat-error" role="alert">
             {error}
           </p>
         )}
 
-        {/* SIDE QUESTS */}
+        {/* QUESTS */}
 
         {quests.length > 0 && (
           <div className="sidequest-panel">
             {quests.map(quest => {
-              const isGenerated =
+              const generated =
                 quest.origin === 'generated'
 
               const investigated =
@@ -514,7 +595,7 @@ function NPCChat({
                 >
                   <div className="sidequest-heading">
                     <span>
-                      {isGenerated
+                      {generated
                         ? '✨ AI ADVENTURE'
                         : '✦ SIDE QUEST'}
                     </span>
@@ -525,16 +606,13 @@ function NPCChat({
                   </div>
 
                   <h3>{quest.title}</h3>
-
                   <p>{quest.description}</p>
 
-                  {isGenerated && (
+                  {generated && (
                     <p>
-                      📍 Location: {quest.investigationLocation}
+                      📍 {quest.investigationLocation}
                     </p>
                   )}
-
-                  {/* ACCEPT */}
 
                   {quest.status === 'discovered' && (
                     <button
@@ -542,16 +620,11 @@ function NPCChat({
                       disabled={busy}
                       onClick={() => acceptQuest(quest)}
                     >
-                      {accepting
-                        ? 'Accepting...'
-                        : 'Accept Quest'}
+                      Accept Quest
                     </button>
                   )}
 
-                  {/* OBJECTIVES */}
-
-                  {(quest.status === 'active' ||
-                    quest.status === 'completed') && (
+                  {quest.status !== 'discovered' && (
                     <div className="sidequest-objectives">
                       {quest.objectives.map(
                         (objective, index) => (
@@ -567,9 +640,7 @@ function NPCChat({
                     </div>
                   )}
 
-                  {/* GENERATED QUEST INVESTIGATION */}
-
-                  {isGenerated &&
+                  {generated &&
                     quest.status === 'active' &&
                     !investigated && (
                       <button
@@ -582,26 +653,19 @@ function NPCChat({
                           )
                         }
                       >
-                        🔍 Investigate {quest.investigationLocation}
+                        🔍 Investigate Location
                       </button>
                     )}
 
-                  {/* GENERATED QUEST REPORT */}
-
-                  {isGenerated &&
+                  {generated &&
                     quest.status === 'active' &&
                     investigated && (
-                      <div>
-                        <p>
-                          <strong>🔎 Discovered Evidence</strong>
-                        </p>
+                      <div className="generated-evidence">
+                        <strong>
+                          🔎 Discovered Evidence
+                        </strong>
 
                         <p>{quest.evidence}</p>
-
-                        <p>
-                          Tell {npc.name} what you discovered
-                          using the conversation box below.
-                        </p>
 
                         <button
                           type="button"
@@ -613,44 +677,80 @@ function NPCChat({
                             )
                           }
                         >
-                          📜 Report Findings
+                          📜 Complete Quest
                         </button>
+
+                        <p className="dialogue-hint">
+                          Tell {npc.name} what you discovered
+                          before completing the quest.
+                        </p>
                       </div>
                     )}
-
-                  {/* COMPLETED QUEST */}
-
-                  {quest.status === 'completed' && (
-                    <p>
-                      ✓ Adventure completed!
-                    </p>
-                  )}
                 </div>
               )
             })}
           </div>
         )}
 
-        {/* AI QUEST GENERATION */}
+        {/* DIALOGUE CHOICES */}
 
-        <div className="quest-chat-action">
+        {!loading && (
+          <div className="dialogue-choice-panel">
+            <div className="dialogue-choice-heading">
+              <span>✦ CHOOSE YOUR RESPONSE</span>
+              <span>OR WRITE YOUR OWN</span>
+            </div>
+
+            <div className="dialogue-choice-grid">
+              {choices.map((choice, index) => (
+                <button
+                  key={`${choice.label}-${index}`}
+                  type="button"
+                  className={
+                    choice.special
+                      ? 'dialogue-choice special'
+                      : 'dialogue-choice'
+                  }
+                  disabled={busy}
+                  onClick={() =>
+                    sendMessage(choice.text)
+                  }
+                >
+                  <span className="dialogue-choice-icon">
+                    {choice.icon}
+                  </span>
+
+                  <span className="dialogue-choice-label">
+                    {choice.label}
+                  </span>
+
+                  <span className="dialogue-choice-arrow">
+                    →
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* GENERATE QUEST */}
+
+        <div className="dialogue-actions">
           <button
             type="button"
+            className="dialogue-adventure-button"
             disabled={busy}
             onClick={generateAdventure}
           >
             {generating
               ? '✨ Creating Adventure...'
-              : '✨ Ask for a New Adventure'}
+              : '✨ Request a New AI Adventure'}
           </button>
-        </div>
 
-        {/* MAIN QUEST */}
-
-        {canInteract && (
-          <div className="quest-chat-action">
+          {canInteract && (
             <button
               type="button"
+              className="dialogue-mainquest-button"
               disabled={busy}
               onClick={() =>
                 onQuestAction(mainQuestAction.action)
@@ -658,18 +758,18 @@ function NPCChat({
             >
               {mainQuestAction.label}
             </button>
-          </div>
-        )}
+          )}
+        </div>
 
-        {/* PLAYER INPUT */}
+        {/* FREEFORM INPUT */}
 
         <form
           className="chat-input-area"
-          onSubmit={sendMessage}
+          onSubmit={handleSubmit}
         >
           <input
             type="text"
-            placeholder={`Speak to ${npc.name}...`}
+            placeholder="Or write your own response..."
             value={input}
             onChange={event =>
               setInput(event.target.value)

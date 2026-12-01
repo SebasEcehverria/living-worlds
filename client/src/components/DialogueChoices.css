@@ -1,0 +1,245 @@
+/* =========================================
+   LIVING WORLDS - INTERACTIVE DIALOGUE
+   ========================================= */
+
+   .dialogue-choice-panel {
+    padding: 16px 20px;
+    background: #142119;
+    border-top: 1px solid rgba(216, 183, 107, 0.25);
+  }
+  
+  .dialogue-choice-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.6px;
+    color: #d8b76b;
+  }
+  
+  .dialogue-choice-heading span:last-child {
+    color: #849887;
+    font-size: 9px;
+  }
+  
+  .dialogue-choice-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  
+  .dialogue-choice {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 52px;
+    padding: 11px 13px;
+  
+    background: #1d3024;
+    border: 1px solid #405947;
+    border-radius: 7px;
+  
+    color: #d9e0d1;
+    text-align: left;
+    cursor: pointer;
+  
+    transition:
+      background 0.2s ease,
+      border-color 0.2s ease,
+      transform 0.2s ease;
+  }
+  
+  .dialogue-choice:hover:not(:disabled) {
+    background: #294333;
+    border-color: #d8b76b;
+    transform: translateY(-2px);
+  }
+  
+  .dialogue-choice:focus-visible {
+    outline: 2px solid #d8b76b;
+    outline-offset: 2px;
+  }
+  
+  .dialogue-choice:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  
+  .dialogue-choice.special {
+    background: #343a27;
+    border-color: #a28b50;
+  }
+  
+  .dialogue-choice-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  
+    width: 28px;
+    height: 28px;
+  
+    background: rgba(216, 183, 107, 0.12);
+    border-radius: 6px;
+  
+    font-size: 17px;
+  }
+  
+  .dialogue-choice-label {
+    flex: 1;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+  
+  .dialogue-choice-arrow {
+    color: #d8b76b;
+    font-size: 15px;
+  }
+  
+  .dialogue-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 12px 20px;
+    background: #17251c;
+    border-top: 1px solid rgba(216, 183, 107, 0.15);
+  }
+  
+  .dialogue-actions button {
+    flex: 1;
+    min-width: 190px;
+  
+    padding: 12px 16px;
+    border-radius: 6px;
+  
+    font-size: 12px;
+    font-weight: 700;
+  
+    cursor: pointer;
+    transition: 0.2s ease;
+  }
+  
+  .dialogue-actions button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  
+  .dialogue-adventure-button {
+    background: #d8b76b;
+    border: 1px solid #d8b76b;
+    color: #182019;
+  }
+  
+  .dialogue-adventure-button:hover:not(:disabled) {
+    background: #ecd18d;
+  }
+  
+  .dialogue-mainquest-button {
+    background: transparent;
+    border: 1px solid #d8b76b;
+    color: #d8b76b;
+  }
+  
+  .dialogue-mainquest-button:hover:not(:disabled) {
+    background: rgba(216, 183, 107, 0.1);
+  }
+  
+  .generated-evidence {
+    margin-top: 12px;
+    padding: 12px;
+  
+    background: #26382c;
+    border: 1px solid #55745a;
+    border-radius: 6px;
+  }
+  
+  .generated-evidence strong {
+    color: #d8b76b;
+    font-size: 12px;
+  }
+  
+  .generated-evidence p {
+    line-height: 1.6;
+  }
+  
+  .dialogue-hint {
+    font-size: 11px;
+    color: #aebfaa;
+  }
+  
+  /* Allow the conversation to remain usable
+     when the quest and dialogue panels are present. */
+  
+  .chat-window {
+    max-height: 94vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  
+  .chat-messages {
+    flex: 1 1 180px;
+    min-height: 100px;
+    overflow-y: auto;
+  }
+  
+  .sidequest-panel {
+    flex-shrink: 1;
+    overflow-y: auto;
+    max-height: 180px;
+  }
+  
+  .dialogue-choice-panel {
+    flex-shrink: 0;
+  }
+  
+  .dialogue-actions {
+    flex-shrink: 0;
+  }
+  
+  .chat-input-area {
+    flex-shrink: 0;
+  }
+  
+  /* =========================================
+     RESPONSIVE
+     ========================================= */
+  
+  @media (max-width: 650px) {
+    .dialogue-choice-panel {
+      padding: 12px;
+    }
+  
+    .dialogue-choice-grid {
+      grid-template-columns: 1fr;
+    }
+  
+    .dialogue-choice {
+      min-height: 44px;
+      padding: 10px;
+    }
+  
+    .dialogue-actions {
+      padding: 10px 12px;
+    }
+  
+    .dialogue-actions button {
+      min-width: 100%;
+    }
+  
+    .dialogue-choice-heading {
+      font-size: 9px;
+    }
+  
+    .dialogue-choice-heading span:last-child {
+      display: none;
+    }
+  
+    .sidequest-panel {
+      max-height: 140px;
+    }
+  }
