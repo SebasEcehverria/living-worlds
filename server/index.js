@@ -1,4 +1,3 @@
-
 const express = require('express');
 const cors = require('cors');
 const mongoose = require('mongoose');
@@ -6,27 +5,63 @@ const mongoose = require('mongoose');
 require('dotenv').config();
 
 const app = express();
+
 const PORT = process.env.PORT || 3000;
 
-// Middleware
+// =======================================
+// MIDDLEWARE
+// =======================================
+
 app.use(cors());
-app.use(express.json({ limit: '20kb' }));
 
-// Import routes
-const saveRoutes = require('./routes/saves');
-const npcRoutes = require('./routes/npcs');
-const itemRoutes = require('./routes/items');
-const conversationRoutes = require('./routes/conversations');
-const sideQuestRoutes = require('./routes/sideQuests');
+app.use(express.json({
+  limit: '20kb'
+}));
 
-// Register routes
-app.use('/api/saves', saveRoutes);
-app.use('/api/npcs', npcRoutes);
-app.use('/api/items', itemRoutes);
-app.use('/api/conversations', conversationRoutes);
-app.use('/api/sidequests', sideQuestRoutes);
+// =======================================
+// API ROUTES
+// =======================================
 
-// Home route
+app.use(
+  '/api/saves',
+  require('./routes/saves')
+);
+
+app.use(
+  '/api/npcs',
+  require('./routes/npcs')
+);
+
+app.use(
+  '/api/items',
+  require('./routes/items')
+);
+
+app.use(
+  '/api/conversations',
+  require('./routes/conversations')
+);
+
+app.use(
+  '/api/sidequests',
+  require('./routes/sideQuests')
+);
+
+app.use(
+  '/api/relationships',
+  require('./routes/relationships')
+);
+
+// NEW: AI-generated quests
+app.use(
+  '/api/generatedquests',
+  require('./routes/generatedQuests')
+);
+
+// =======================================
+// HOME
+// =======================================
+
 app.get('/', (req, res) => {
   res.json({
     message: 'Welcome to the Living Worlds API!',
@@ -34,29 +69,39 @@ app.get('/', (req, res) => {
   });
 });
 
-// Relationship route
-const relationshipRoutes = require('./routes/relationships');
-app.use('/api/relationships', relationshipRoutes);
+// =======================================
+// HEALTH CHECK
+// =======================================
 
-// Health check
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'ok',
-    message: 'Living Worlds backend is running!',
+
+    message:
+      'Living Worlds backend is running!',
+
     database:
       mongoose.connection.readyState === 1
         ? 'connected'
         : 'disconnected',
+
     timestamp: new Date().toISOString()
   });
 });
 
-// Start Express after connecting to MongoDB
+// =======================================
+// START SERVER
+// =======================================
+
 async function startServer() {
   try {
-    await mongoose.connect(process.env.MONGO_URI);
+    await mongoose.connect(
+      process.env.MONGO_URI
+    );
 
-    console.log('MongoDB connected successfully!');
+    console.log(
+      'MongoDB connected successfully!'
+    );
 
     app.listen(PORT, () => {
       console.log('=================================');
@@ -66,6 +111,7 @@ async function startServer() {
       console.log(`API: http://localhost:${PORT}`);
       console.log('=================================');
     });
+
   } catch (error) {
     console.error(
       'Failed to connect to MongoDB:',

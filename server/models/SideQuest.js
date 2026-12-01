@@ -1,16 +1,22 @@
-
 const mongoose = require('mongoose');
 
 const objectiveSchema = new mongoose.Schema(
   {
     description: {
       type: String,
-      required: true
+      required: true,
+      maxlength: 240
     },
 
     completed: {
       type: Boolean,
       default: false
+    },
+
+    action: {
+      type: String,
+      enum: ['talk', 'investigate', 'report', null],
+      default: null
     }
   },
   { _id: false }
@@ -37,12 +43,14 @@ const sideQuestSchema = new mongoose.Schema(
 
     title: {
       type: String,
-      required: true
+      required: true,
+      maxlength: 100
     },
 
     description: {
       type: String,
-      required: true
+      required: true,
+      maxlength: 900
     },
 
     status: {
@@ -56,7 +64,6 @@ const sideQuestSchema = new mongoose.Schema(
       default: []
     },
 
-    // Evidence discovered while investigating
     evidence: {
       type: String,
       default: ''
@@ -75,6 +82,31 @@ const sideQuestSchema = new mongoose.Schema(
     discoveredAt: {
       type: Date,
       default: Date.now
+    },
+
+    // Existing quests default to scripted.
+    // AI-generated quests use "generated".
+    origin: {
+      type: String,
+      enum: ['scripted', 'generated'],
+      default: 'scripted'
+    },
+
+    investigationLocation: {
+      type: String,
+      default: ''
+    },
+
+    clue: {
+      type: String,
+      default: ''
+    },
+
+    rewardTrust: {
+      type: Number,
+      min: 0,
+      max: 10,
+      default: 0
     }
   },
   {
@@ -83,8 +115,16 @@ const sideQuestSchema = new mongoose.Schema(
 );
 
 sideQuestSchema.index(
-  { gameSaveId: 1, questKey: 1 },
-  { unique: true }
+  {
+    gameSaveId: 1,
+    questKey: 1
+  },
+  {
+    unique: true
+  }
 );
 
-module.exports = mongoose.model('SideQuest', sideQuestSchema);
+module.exports = mongoose.model(
+  'SideQuest',
+  sideQuestSchema
+);
