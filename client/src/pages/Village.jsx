@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import NPCChat from '../components/NPCChat'
 import RelationshipPanel from '../components/RelationshipPanel'
+import LivingAtmosphere from '../components/LivingAtmosphere'
 
 import './Village.css'
 import './Quest.css'
@@ -572,7 +573,8 @@ function Village({ gameSave, onReturnToMenu }) {
           </button>
         </div>
       )}
-
+      
+      <LivingAtmosphere location={location} />
       {/* WORLD MAP */}
 
       <div className="world-navigation">

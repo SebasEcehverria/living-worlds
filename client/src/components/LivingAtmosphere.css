@@ -1,0 +1,367 @@
+/* ======================================
+   LIVING WORLDS - ATMOSPHERE
+   ====================================== */
+
+   .living-atmosphere {
+    position: relative;
+    isolation: isolate;
+  
+    min-height: 370px;
+    margin-bottom: 28px;
+  
+    overflow: hidden;
+    border: 1px solid rgba(205, 173, 102, 0.45);
+    border-radius: 14px;
+  
+    background:
+      radial-gradient(
+        ellipse at 50% 35%,
+        rgba(68, 106, 77, 0.45),
+        transparent 70%
+      ),
+      linear-gradient(
+        135deg,
+        #15241b,
+        #253a2b 55%,
+        #101a15
+      );
+  
+    color: #e8dfca;
+    transition: background 1s ease;
+  }
+  
+  /* TIME OF DAY */
+  
+  .atmosphere-morning {
+    background:
+      radial-gradient(
+        ellipse at 55% 15%,
+        rgba(217, 165, 89, 0.3),
+        transparent 65%
+      ),
+      linear-gradient(
+        140deg,
+        #2c3e31,
+        #344b36,
+        #18271e
+      );
+  }
+  
+  .atmosphere-afternoon {
+    background:
+      radial-gradient(
+        ellipse at 50% 20%,
+        rgba(146, 173, 101, 0.25),
+        transparent 65%
+      ),
+      linear-gradient(
+        140deg,
+        #213a2b,
+        #314d36,
+        #172a20
+      );
+  }
+  
+  .atmosphere-evening {
+    background:
+      radial-gradient(
+        ellipse at 65% 15%,
+        rgba(195, 113, 60, 0.3),
+        transparent 65%
+      ),
+      linear-gradient(
+        140deg,
+        #352b2a,
+        #40382e,
+        #17251e
+      );
+  }
+  
+  .atmosphere-night {
+    background:
+      radial-gradient(
+        ellipse at 50% 20%,
+        rgba(76, 98, 150, 0.25),
+        transparent 65%
+      ),
+      linear-gradient(
+        140deg,
+        #101a28,
+        #1c2b35,
+        #0b141b
+      );
+  }
+  
+  /* OVERLAY */
+  
+  .atmosphere-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+  
+    background:
+      repeating-linear-gradient(
+        90deg,
+        transparent 0,
+        transparent 85px,
+        rgba(255, 255, 255, 0.012) 86px
+      );
+  
+    pointer-events: none;
+  }
+  
+  /* CONTENT */
+  
+  .atmosphere-content {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  
+    min-height: 370px;
+    padding: 26px 32px;
+  }
+  
+  .atmosphere-topline {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+  }
+  
+  .atmosphere-world-label {
+    color: #d8b76b;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 3px;
+  }
+  
+  .atmosphere-time {
+    padding: 7px 13px;
+  
+    border: 1px solid rgba(216, 183, 107, 0.4);
+    border-radius: 20px;
+  
+    color: #e9d7a4;
+    font-size: 11px;
+  }
+  
+  .atmosphere-main {
+    text-align: center;
+    padding: 15px 0;
+  }
+  
+  .atmosphere-emblem {
+    margin-bottom: 12px;
+    font-size: 55px;
+  
+    filter: drop-shadow(
+      0 7px 15px rgba(0, 0, 0, 0.4)
+    );
+  }
+  
+  .atmosphere-eyebrow {
+    color: #d8b76b;
+    font-size: 10px;
+    letter-spacing: 3px;
+  }
+  
+  .atmosphere-main h2 {
+    margin: 8px 0;
+  
+    color: #f0e4c9;
+    font-family: 'Cinzel', Georgia, serif;
+    font-size: clamp(26px, 4vw, 44px);
+    font-weight: 600;
+  
+    text-shadow: 0 3px 15px rgba(0, 0, 0, 0.5);
+  }
+  
+  .atmosphere-subtitle {
+    color: #b8cbbb;
+    font-size: 14px;
+  }
+  
+  .atmosphere-divider {
+    margin: 15px 0;
+  
+    color: #b89a57;
+    font-size: 12px;
+    letter-spacing: 2px;
+  }
+  
+  .atmosphere-description {
+    max-width: 590px;
+    margin: auto;
+  
+    color: #d4dfce;
+    font-size: 14px;
+    line-height: 1.8;
+  }
+  
+  /* BOTTOM */
+  
+  .atmosphere-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  
+    gap: 20px;
+    padding-top: 18px;
+  
+    border-top: 1px solid rgba(216, 183, 107, 0.2);
+  }
+  
+  .atmosphere-ambient {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  
+    color: #b8cbb7;
+    font-size: 12px;
+    font-style: italic;
+    line-height: 1.6;
+  }
+  
+  .ambient-icon {
+    color: #d8b76b;
+    font-size: 19px;
+  }
+  
+  .atmosphere-explore {
+    flex-shrink: 0;
+  
+    padding: 11px 16px;
+  
+    background: rgba(216, 183, 107, 0.12);
+    border: 1px solid #b89a57;
+    border-radius: 6px;
+  
+    color: #e4c77e;
+    cursor: pointer;
+  
+    font-size: 12px;
+    font-weight: 600;
+  
+    transition: 0.2s ease;
+  }
+  
+  .atmosphere-explore:hover {
+    background: #d8b76b;
+    color: #152019;
+  }
+  
+  /* PARTICLES */
+  
+  .atmosphere-particles {
+    position: absolute;
+    inset: 0;
+  
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  
+  .atmosphere-particles span {
+    position: absolute;
+  
+    width: 3px;
+    height: 3px;
+  
+    background: rgba(235, 211, 141, 0.65);
+    border-radius: 50%;
+  
+    animation: atmosphere-float 12s linear infinite;
+  }
+  
+  .atmosphere-particles span:nth-child(1) {
+    left: 10%;
+    top: 85%;
+    animation-delay: 0s;
+  }
+  
+  .atmosphere-particles span:nth-child(2) {
+    left: 25%;
+    top: 65%;
+    animation-delay: 2s;
+  }
+  
+  .atmosphere-particles span:nth-child(3) {
+    left: 42%;
+    top: 90%;
+    animation-delay: 5s;
+  }
+  
+  .atmosphere-particles span:nth-child(4) {
+    left: 65%;
+    top: 75%;
+    animation-delay: 3s;
+  }
+  
+  .atmosphere-particles span:nth-child(5) {
+    left: 82%;
+    top: 88%;
+    animation-delay: 7s;
+  }
+  
+  .atmosphere-particles span:nth-child(6) {
+    left: 94%;
+    top: 60%;
+    animation-delay: 1s;
+  }
+  
+  @keyframes atmosphere-float {
+    0% {
+      opacity: 0;
+      transform: translateY(0);
+    }
+  
+    20% {
+      opacity: 0.8;
+    }
+  
+    80% {
+      opacity: 0.6;
+    }
+  
+    100% {
+      opacity: 0;
+      transform: translateY(-160px);
+    }
+  }
+  
+  /* RESPONSIVE */
+  
+  @media (max-width: 650px) {
+    .atmosphere-content {
+      padding: 20px;
+    }
+  
+    .atmosphere-bottom {
+      flex-direction: column;
+      align-items: stretch;
+    }
+  
+    .atmosphere-explore {
+      width: 100%;
+    }
+  
+    .atmosphere-world-label {
+      font-size: 8px;
+      letter-spacing: 1.5px;
+    }
+  
+    .atmosphere-main h2 {
+      font-size: 28px;
+    }
+  }
+  
+  @media (prefers-reduced-motion: reduce) {
+    .atmosphere-particles span {
+      animation: none;
+    }
+  
+    .living-atmosphere,
+    .atmosphere-explore {
+      transition: none;
+    }
+  }
