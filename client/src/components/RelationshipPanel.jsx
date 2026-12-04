@@ -1,3 +1,4 @@
+import { apiFetch } from '../utils/api'
 
 import { useEffect, useState } from 'react'
 import './RelationshipPanel.css'
@@ -28,8 +29,7 @@ function RelationshipPanel({ gameSaveId, refreshKey = 0 }) {
       setError('')
 
       try {
-        const response = await fetch(
-          `/api/relationships/${gameSaveId}`
+        const response = await apiFetch(`/api/relationships/${gameSaveId}`
         )
 
         if (!response.ok) {
@@ -63,8 +63,7 @@ function RelationshipPanel({ gameSaveId, refreshKey = 0 }) {
     setError('')
 
     try {
-      const response = await fetch(
-        `/api/relationships/${gameSaveId}/garrick/rumor`
+      const response = await apiFetch(`/api/relationships/${gameSaveId}/garrick/rumor`
       )
 
       const data = await response.json()

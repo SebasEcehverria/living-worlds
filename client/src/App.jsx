@@ -1,3 +1,4 @@
+import { apiFetch } from './utils/api'
 import { useEffect, useState } from 'react'
 import Village from './pages/Village'
 import './App.css'
@@ -46,7 +47,7 @@ function App() {
 
     async function checkServer() {
       try {
-        const response = await fetch('/api/health')
+        const response = await apiFetch('/api/health')
         const data = await readResponse(response)
 
         if (cancelled) return
@@ -92,8 +93,7 @@ function App() {
       setPreviewLoading(true)
 
       try {
-        const response = await fetch(
-          `/api/saves/${saveId}`
+        const response = await apiFetch(`/api/saves/${saveId}`
         )
 
         if (cancelled) return
@@ -151,7 +151,7 @@ function App() {
     setError('')
 
     try {
-      const response = await fetch('/api/saves', {
+      const response = await apiFetch('/api/saves', {
         method: 'POST',
 
         headers: {
@@ -192,8 +192,7 @@ function App() {
     setError('')
 
     try {
-      const response = await fetch(
-        `/api/saves/${saveId}`
+      const response = await apiFetch(`/api/saves/${saveId}`
       )
 
       if (response.status === 404) {
@@ -239,8 +238,7 @@ function App() {
     setError('')
 
     try {
-      const response = await fetch(
-        `/api/saves/${saveId}`,
+      const response = await apiFetch(`/api/saves/${saveId}`,
         {
           method: 'DELETE'
         }

@@ -1,3 +1,4 @@
+import { apiFetch } from '../utils/api'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import './NPCChat.css'
@@ -363,8 +364,7 @@ function NPCChat({
   // =====================================
 
   const loadConversation = async () => {
-    const response = await fetch(
-      `/api/conversations/${gameSaveId}/${npc._id}`
+    const response = await apiFetch(`/api/conversations/${gameSaveId}/${npc._id}`
     )
 
     const data = await readResponse(response)
@@ -378,8 +378,7 @@ function NPCChat({
   }
 
   const loadRelationship = async () => {
-    const response = await fetch(
-      `/api/relationships/${gameSaveId}`
+    const response = await apiFetch(`/api/relationships/${gameSaveId}`
     )
 
     const data = await readResponse(response)
@@ -404,11 +403,10 @@ function NPCChat({
 
       try {
         const responses = await Promise.all([
-          fetch(
-            `/api/conversations/${gameSaveId}/${npc._id}`
+          apiFetch(`/api/conversations/${gameSaveId}/${npc._id}`
           ),
-          fetch(`/api/world/${gameSaveId}`),
-          fetch(`/api/relationships/${gameSaveId}`)
+          apiFetch(`/api/world/${gameSaveId}`),
+          apiFetch(`/api/relationships/${gameSaveId}`)
         ])
 
         const [conversation, world, relationships] =
@@ -492,8 +490,7 @@ function NPCChat({
     setError('')
 
     try {
-      const response = await fetch(
-        `/api/conversations/${gameSaveId}/${npc._id}/messages`,
+      const response = await apiFetch(`/api/conversations/${gameSaveId}/${npc._id}/messages`,
         {
           method: 'POST',
           headers: {
@@ -557,8 +554,7 @@ function NPCChat({
       `${npc.name}, do you have another adventure or mystery I could investigate?`
 
     try {
-      const response = await fetch(
-        `/api/generatedquests/${gameSaveId}/${npc._id}/propose`,
+      const response = await apiFetch(`/api/generatedquests/${gameSaveId}/${npc._id}/propose`,
         {
           method: 'POST',
           headers: {
@@ -636,8 +632,7 @@ function NPCChat({
     setNotice('')
 
     try {
-      const response = await fetch(
-        `/api/generatedquests/${gameSaveId}/${quest.questKey}/report`,
+      const response = await apiFetch(`/api/generatedquests/${gameSaveId}/${quest.questKey}/report`,
         {
           method: 'POST'
         }

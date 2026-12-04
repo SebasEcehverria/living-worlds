@@ -1,4 +1,4 @@
-const express = require('express');
+const express = require('express');process.env
 const cors = require('cors');
 const mongoose = require('mongoose');
 
@@ -6,7 +6,8 @@ require('dotenv').config();
 
 const app = express();
 
-const PORT = process.env.PORT || 3000;
+const PORT = Number(process.env.PORT || 3000);
+const HOST = process.env.HOST || '127.0.0.1';
 
 // =======================================
 // MIDDLEWARE
@@ -105,7 +106,7 @@ async function startServer() {
       'MongoDB connected successfully!'
     );
 
-    app.listen(PORT, () => {
+    app.listen(PORT, HOST, () => {
       console.log('=================================');
       console.log('    LIVING WORLDS BACKEND');
       console.log('=================================');

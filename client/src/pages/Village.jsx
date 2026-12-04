@@ -1,3 +1,4 @@
+import { apiFetch } from '../utils/api'
 import { useEffect, useState } from 'react'
 
 import NPCChat from '../components/NPCChat'
@@ -304,8 +305,7 @@ function Village({
     setError('')
 
     try {
-      const response = await fetch(
-        `/api/world/${saveId}/travel`,
+      const response = await apiFetch(`/api/world/${saveId}/travel`,
         {
           method: 'POST',
           headers: {
@@ -342,8 +342,7 @@ function Village({
     setError('')
 
     try {
-      const response = await fetch(
-        `/api/world/${saveId}/discover`,
+      const response = await apiFetch(`/api/world/${saveId}/discover`,
         {
           method: 'POST',
           headers: {
@@ -385,8 +384,7 @@ function Village({
     setNotification('')
 
     try {
-      const response = await fetch(
-        `/api/saves/${saveId}/quest/action`,
+      const response = await apiFetch(`/api/saves/${saveId}/quest/action`,
         {
           method: 'POST',
           headers: {
@@ -422,8 +420,7 @@ function Village({
     setNotification('')
 
     try {
-      const response = await fetch(
-        `/api/sidequests/${saveId}/missing_shipment/${action}`,
+      const response = await apiFetch(`/api/sidequests/${saveId}/missing_shipment/${action}`,
         {
           method: 'POST'
         }
@@ -470,8 +467,7 @@ function Village({
     setNotification('')
 
     try {
-      const response = await fetch(
-        `/api/generatedquests/${saveId}/${quest.questKey}/${action}`,
+      const response = await apiFetch(`/api/generatedquests/${saveId}/${quest.questKey}/${action}`,
         {
           method: 'POST'
         }
