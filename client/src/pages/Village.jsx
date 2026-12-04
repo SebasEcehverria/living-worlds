@@ -208,7 +208,7 @@ function Village({
     ]
 
     const responses = await Promise.all(
-      urls.map(url => fetch(url))
+      urls.map(url => apiFetch(url))
     )
 
     const results = await Promise.all(
@@ -240,7 +240,7 @@ function Village({
         ]
 
         const responses = await Promise.all(
-          urls.map(url => fetch(url))
+          urls.map(url => apiFetch(url))
         )
 
         const results = await Promise.all(

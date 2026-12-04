@@ -601,7 +601,7 @@ function NPCChat({
         : `/api/conversations/${gameSaveId}/${npc._id}/quests/${quest.questKey}/accept`
 
     try {
-      const response = await fetch(url, {
+      const response = await apiFetch(url, {
         method: 'POST'
       })
 
