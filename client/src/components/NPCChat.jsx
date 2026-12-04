@@ -1,196 +1,145 @@
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState
-} from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import './NPCChat.css'
 import './SideQuests.css'
 import './DialogueChoices.css'
 import './DialogueStatus.css'
 
-const npcActions = {
+const MAIN_ACTIONS = {
   meet_elden: {
     npc: 'Elden',
     action: 'start',
-    label: '📜 Accept The Whispering Forest Quest'
+    label: 'Accept The Whispering Forest'
   },
   visit_garrick: {
     npc: 'Garrick',
     action: 'get_map',
-    label: '🗺️ Receive Old Forest Map'
+    label: 'Receive the Old Forest Map'
   },
   visit_lyra: {
     npc: 'Lyra',
     action: 'ranger_clearance',
-    label: '🏹 Ask Lyra for Forest Access'
+    label: 'Request access to the forest'
   },
   return_to_elden: {
     npc: 'Elden',
     action: 'complete',
-    label: '🔮 Return the Ancient Relic'
+    label: 'Return the Ancient Relic'
   }
 }
 
-const DEFAULT_CHOICES = {
-  Garrick: [
-    {
-      icon: '💰',
-      label: 'Ask about trade',
-      text: 'Garrick, how has business been in Eldermere lately?'
-    },
-    {
-      icon: '💬',
-      label: 'Hear village rumors',
-      text: 'Have you heard any interesting rumors around the village?'
-    },
-    {
-      icon: '🤝',
-      label: 'Get to know Garrick',
-      text: 'How long have you been trading in Eldermere?'
-    }
-  ],
-
-  Lyra: [
-    {
-      icon: '🌲',
-      label: 'Ask about the forest',
-      text: 'Lyra, what have you discovered during your forest patrols?'
-    },
-    {
-      icon: '🏹',
-      label: 'Discuss forest dangers',
-      text: 'What dangers should I prepare for before exploring the forest?'
-    },
-    {
-      icon: '🤝',
-      label: 'Earn Lyra’s trust',
-      text: 'What can I do to earn your trust and help protect Eldermere?'
-    }
-  ],
-
-  Elden: [
-    {
-      icon: '📜',
-      label: 'Study ancient history',
-      text: 'Elden, tell me about the ancient history of Eldermere.'
-    },
-    {
-      icon: '🔮',
-      label: 'Discuss the Heart',
-      text: 'What do you believe the Heart of the World really is?'
-    },
-    {
-      icon: '🤝',
-      label: 'Get to know Elden',
-      text: 'What inspired you to study ancient magic and forgotten legends?'
-    }
-  ]
-}
-
-const DISCOVERY_CHOICES = {
-  library_manuscripts: {
-    icon: '📜',
-    label: 'Discuss ancient manuscripts',
-    text:
-      'I studied the ancient manuscripts in the library and discovered references to protective wards and the Heart of the World. What do you think they mean?'
+const CHARACTER_DETAILS = {
+  Garrick: {
+    portrait: 'garrick.webp',
+    color: '#c7a46c',
+    activity: 'The merchant looks up from his ledger.',
+    choices: [
+      'How has business been in Eldermere lately?',
+      'Have you heard any unusual rumors?',
+      'What can you tell me about the forest trade routes?',
+      'Is there anything I can do to help the village?'
+    ],
+    discoveries: [
+      'trading_records',
+      'trading_supplies',
+      'road_mill',
+      'road_creek',
+      'square_listen'
+    ]
   },
 
-  library_symbols: {
-    icon: '🔮',
-    label: 'Discuss spiral symbols',
-    text:
-      'I discovered that spiral symbols appear in ancient records of magical protections. Could they be connected to Eldermere?'
+  Lyra: {
+    portrait: 'lyra.webp',
+    color: '#91bb92',
+    activity: 'The ranger watches you with a thoughtful expression.',
+    choices: [
+      'Have you noticed anything unusual during your patrols?',
+      'What should I know before entering the forest?',
+      'How long have you protected Eldermere?',
+      'What can I do to earn your trust?'
+    ],
+    discoveries: [
+      'gate_tracks',
+      'gate_pillar',
+      'road_mill',
+      'road_creek',
+      'square_listen'
+    ]
   },
 
-  gate_pillar: {
-    icon: '🪨',
-    label: 'Discuss the Forest Gate',
-    text:
-      'I examined the eastern pillar at the Forest Gate and discovered ancient spiral carvings. Do you know what they represent?'
-  },
-
-  gate_tracks: {
-    icon: '👣',
-    label: 'Discuss strange tracks',
-    text:
-      'I discovered unusual tracks leading away from established forest paths. What could have made them?'
-  },
-
-  road_mill: {
-    icon: '🏚️',
-    label: 'Discuss the old mill',
-    text:
-      'I investigated the old mill and discovered signs that travelers were disturbed along the forest road.'
-  },
-
-  road_creek: {
-    icon: '💧',
-    label: 'Discuss creek evidence',
-    text:
-      'I found signs that heavy objects were dragged toward the creek. What do you think happened?'
-  },
-
-  shrine_altar: {
-    icon: '🔮',
-    label: 'Discuss the shrine altar',
-    text:
-      'I examined the ancient shrine altar and discovered a warm spiral carving. Could it be connected to the Heart of the World?'
-  },
-
-  shrine_walls: {
-    icon: '📖',
-    label: 'Discuss shrine inscriptions',
-    text:
-      'I discovered inscriptions describing ancient guardians who maintained magical protections. What do we know about them?'
-  },
-
-  square_observe: {
-    icon: '🏘️',
-    label: 'Discuss the village fountain',
-    text:
-      'I noticed an ancient spiral motif carved into the village fountain. Why would that symbol appear there?'
-  },
-
-  square_listen: {
-    icon: '💬',
-    label: 'Discuss village rumors',
-    text:
-      'I overheard villagers discussing unusual lights near the Whispering Forest. Have you heard similar stories?'
-  },
-
-  trading_records: {
-    icon: '📒',
-    label: 'Discuss merchant records',
-    text:
-      'I examined the merchant records and discovered that older forest delivery routes were abandoned. Do you know why?'
-  },
-
-  trading_supplies: {
-    icon: '🧰',
-    label: 'Discuss emergency supplies',
-    text:
-      'I noticed additional lanterns and emergency supplies at the Trading Post. Is the village preparing for something?'
+  Elden: {
+    portrait: 'elden.webp',
+    color: '#aaa6d1',
+    activity: 'The scholar sets aside his manuscripts.',
+    choices: [
+      'What do you believe the Heart of the World really is?',
+      'Tell me about the ancient history of Eldermere.',
+      'What inspired you to study ancient magic?',
+      'Are there any mysteries we have yet to uncover?'
+    ],
+    discoveries: [
+      'library_manuscripts',
+      'library_symbols',
+      'gate_pillar',
+      'square_observe',
+      'shrine_altar',
+      'shrine_walls'
+    ]
   }
 }
 
-const ADVENTURE_TOPICS = {
-  Garrick:
-    'Garrick, do you have another unusual trading problem or village mystery I could investigate?',
-  Lyra:
-    'Lyra, have you found anything strange during your patrols that needs investigating?',
-  Elden:
-    'Elden, is there another ancient mystery in Eldermere that I could help investigate?'
+const DISCOVERY_DIALOGUE = {
+  square_listen:
+    'I overheard rumors about unusual lights near the forest. Have you heard anything similar?',
+
+  square_observe:
+    'I noticed an ancient spiral carved into the village fountain. What could it mean?',
+
+  trading_records:
+    'I examined the trading records and noticed several abandoned delivery routes. What happened?',
+
+  trading_supplies:
+    'I noticed you have been preparing extra lanterns and emergency supplies. Are you expecting trouble?',
+
+  library_manuscripts:
+    'I studied the ancient manuscripts about protective wards and the Heart of the World. What do they tell us?',
+
+  library_symbols:
+    'I discovered spiral symbols in records of ancient magical protections. Could they be connected to Eldermere?',
+
+  gate_pillar:
+    'I examined the eastern pillar at the Forest Gate and found ancient spiral carvings. Do you recognize them?',
+
+  gate_tracks:
+    'I discovered unusual tracks leading away from the forest paths. What could have made them?',
+
+  road_mill:
+    'I investigated the old mill and found signs of disturbed travelers. What do you think happened?',
+
+  road_creek:
+    'I found signs that heavy objects were dragged toward the creek. Does that tell us anything?',
+
+  shrine_altar:
+    'I examined the shrine altar and found a warm spiral carving. Could it be connected to the Heart?',
+
+  shrine_walls:
+    'I read inscriptions describing ancient guardians. What do we know about them?'
+}
+
+function getTrustLabel(trust) {
+  if (trust >= 85) return 'Trusted Companion'
+  if (trust >= 70) return 'Trusted'
+  if (trust >= 60) return 'Friendly'
+  if (trust >= 40) return 'Neutral'
+  if (trust >= 20) return 'Wary'
+  return 'Distrustful'
 }
 
 async function readResponse(response) {
   const data = await response.json()
 
   if (!response.ok) {
-    throw new Error(
-      data.error || 'Request failed.'
-    )
+    throw new Error(data.error || 'Request failed.')
   }
 
   return data
@@ -202,141 +151,140 @@ function buildChoices({
   discoveries,
   messages
 }) {
-  const choices = []
+  const character = CHARACTER_DETAILS[npc.name]
+  const options = []
 
-  // =====================================
-  // ACTIVE QUEST RESPONSES
-  // =====================================
-
-  const activeGenerated = quests.find(
-    quest =>
-      quest.origin === 'generated' &&
-      quest.status === 'active'
-  )
-
-  if (activeGenerated) {
-    const investigated =
-      activeGenerated.objectives?.[1]?.completed
-
-    if (
-      investigated &&
-      activeGenerated.evidence
-    ) {
-      choices.push({
-        icon: '🔎',
-        label: 'Report quest evidence',
-        text:
-          `${npc.name}, I investigated ` +
-          `${activeGenerated.investigationLocation} ` +
-          `and found this evidence: ` +
-          `${activeGenerated.evidence} ` +
-          'What do you think it means?',
-        special: true
-      })
-    } else {
-      choices.push({
-        icon: '📋',
-        label: 'Discuss current quest',
-        text:
-          `${npc.name}, what should I look for ` +
-          `while investigating "${activeGenerated.title}"?`,
-        special: true
-      })
+  const add = (text, special = false) => {
+    if (!text || options.some(option => option.text === text)) {
+      return
     }
+
+    options.push({ text, special })
   }
 
-  const activeScripted = quests.find(
-    quest =>
-      quest.origin !== 'generated' &&
-      quest.status === 'active'
+  const activeQuest = quests.find(
+    quest => quest.status === 'active'
   )
-
-  if (activeScripted) {
-    choices.push({
-      icon: '📜',
-      label: 'Ask about active quest',
-      text:
-        `${npc.name}, what should I do next ` +
-        `for the quest "${activeScripted.title}"?`,
-      special: true
-    })
-  }
-
-  // =====================================
-  // DISCOVERY RESPONSES
-  // =====================================
-
-  const discoveryOptions = [...discoveries]
-    .reverse()
-    .filter(key => DISCOVERY_CHOICES[key])
-    .map(key => ({
-      ...DISCOVERY_CHOICES[key],
-      special: true
-    }))
-
-  for (const option of discoveryOptions) {
-    if (choices.length >= 3) break
-
-    choices.push(option)
-  }
-
-  // =====================================
-  // FOLLOW-UP QUESTIONS
-  // =====================================
-
-  const lastNPCMessage = [...messages]
-    .reverse()
-    .find(message => message.role === 'assistant')
-
-  if (lastNPCMessage?.content?.includes('?')) {
-    const question = lastNPCMessage.content
-      .split(/[.!?\n]/)
-      .map(part => part.trim())
-      .filter(Boolean)
-      .slice(-1)[0]
-
-    if (question && choices.length < 4) {
-      choices.push({
-        icon: '💭',
-        label: 'Ask for clarification',
-        text:
-          `You mentioned "${question}". ` +
-          'Could you explain what you mean?'
-      })
-    }
-  }
-
-  // =====================================
-  // COMPLETED QUEST MEMORIES
-  // =====================================
 
   const completedQuest = [...quests]
     .reverse()
     .find(quest => quest.status === 'completed')
 
-  if (completedQuest && choices.length < 4) {
-    choices.push({
-      icon: '🏆',
-      label: 'Remember past adventures',
-      text:
-        `${npc.name}, do you remember when ` +
-        `I helped you complete "${completedQuest.title}"?`
-    })
+  // Prioritize active quest objectives.
+
+  if (activeQuest) {
+    const investigated =
+      activeQuest.objectives?.[1]?.completed
+
+    if (investigated && activeQuest.evidence) {
+      add(
+        `${npc.name}, I investigated the area and found this evidence: ${activeQuest.evidence} What do you think it means?`,
+        true
+      )
+    } else {
+      add(
+        `What should I look for while investigating "${activeQuest.title}"?`,
+        true
+      )
+    }
   }
 
-  // =====================================
-  // DEFAULT NPC RESPONSES
-  // =====================================
+  // Remember completed adventures.
 
-  const defaults = DEFAULT_CHOICES[npc.name] || []
-
-  for (const option of defaults) {
-    if (choices.length >= 4) break
-
-    choices.push(option)
+  if (completedQuest) {
+    add(
+      `Do you remember when I helped you complete "${completedQuest.title}"?`,
+      true
+    )
   }
 
-  return choices.slice(0, 4)
+  // Follow the NPC's most recent question.
+
+  const lastReply = [...messages]
+    .reverse()
+    .find(message => message.role === 'assistant')
+
+  if (lastReply?.content?.includes('?')) {
+    add(
+      'Could you explain that a little more?'
+    )
+  }
+
+  // Only suggest discoveries relevant to this NPC.
+
+  const relevantDiscoveries = [...discoveries]
+    .reverse()
+    .filter(key =>
+      character?.discoveries.includes(key)
+    )
+
+  if (relevantDiscoveries.length > 0) {
+    add(
+      DISCOVERY_DIALOGUE[relevantDiscoveries[0]],
+      true
+    )
+  }
+
+  // Fill remaining choices with character-specific topics.
+
+  for (const choice of character?.choices || []) {
+    add(choice)
+  }
+
+  add('What else should I know about Eldermere?')
+  add('Is there anything I can help you with?')
+
+  // Avoid immediately repeating the player's latest response.
+
+  const lastUserMessage = [...messages]
+    .reverse()
+    .find(message => message.role === 'user')
+
+  return options
+    .filter(option =>
+      option.text !== lastUserMessage?.content
+    )
+    .slice(0, 4)
+}
+
+// Render simple emphasis without inserting raw HTML.
+
+function DialogueText({ content }) {
+  const parts = String(content || '').split(
+    /(\*\*[^*]+\*\*|\*[^*]+\*)/g
+  )
+
+  return (
+    <p className="rpg-dialogue-text">
+      {parts.map((part, index) => {
+        if (
+          part.startsWith('**') &&
+          part.endsWith('**')
+        ) {
+          return (
+            <strong key={index}>
+              {part.slice(2, -2)}
+            </strong>
+          )
+        }
+
+        if (
+          part.startsWith('*') &&
+          part.endsWith('*')
+        ) {
+          return (
+            <em key={index}>
+              {part.slice(1, -1)}
+            </em>
+          )
+        }
+
+        return (
+          <span key={index}>{part}</span>
+        )
+      })}
+    </p>
+  )
 }
 
 function NPCChat({
@@ -346,37 +294,59 @@ function NPCChat({
   onQuestAction,
   onClose
 }) {
+  const character = CHARACTER_DETAILS[npc.name]
+
   const [messages, setMessages] = useState([])
   const [quests, setQuests] = useState([])
   const [discoveries, setDiscoveries] = useState([])
+  const [relationship, setRelationship] = useState(null)
 
   const [input, setInput] = useState('')
-
   const [loading, setLoading] = useState(true)
   const [sending, setSending] = useState(false)
   const [generating, setGenerating] = useState(false)
-  const [accepting, setAccepting] = useState(false)
   const [questActing, setQuestActing] = useState(false)
 
-  const [error, setError] = useState('')
+  const [questsOpen, setQuestsOpen] = useState(false)
+  const [portraitFailed, setPortraitFailed] = useState(false)
+
   const [notice, setNotice] = useState('')
+  const [error, setError] = useState('')
 
   const [aiUnavailable, setAiUnavailable] = useState(false)
   const [lastSource, setLastSource] = useState(null)
 
   const messagesEndRef = useRef(null)
 
-  const mainQuestAction = npcActions[questStep]
-
-  const canInteract =
-    mainQuestAction?.npc === npc.name
-
   const busy =
     loading ||
     sending ||
     generating ||
-    accepting ||
     questActing
+
+  const trust = relationship?.trust
+
+  const mainAction = MAIN_ACTIONS[questStep]
+
+  const canPerformMainAction =
+    mainAction?.npc === npc.name
+
+  const portraitUrl =
+    `${import.meta.env.BASE_URL}artwork/characters/${character?.portrait || ''}`
+
+  const activeQuestCount = quests.filter(
+    quest => quest.status !== 'completed'
+  ).length
+
+  const completedQuestCount = quests.filter(
+    quest => quest.status === 'completed'
+  ).length
+
+  const unfinishedGeneratedQuest = quests.find(
+    quest =>
+      quest.origin === 'generated' &&
+      ['active', 'discovered'].includes(quest.status)
+  )
 
   const choices = useMemo(
     () => buildChoices({
@@ -403,45 +373,48 @@ function NPCChat({
     setQuests(data.quests || [])
 
     if (data.aiStatus) {
-      setAiUnavailable(
-        !data.aiStatus.available
-      )
+      setAiUnavailable(!data.aiStatus.available)
     }
-
-    return data
   }
 
-  const loadDiscoveries = async () => {
+  const loadRelationship = async () => {
     const response = await fetch(
-      `/api/world/${gameSaveId}`
+      `/api/relationships/${gameSaveId}`
     )
 
     const data = await readResponse(response)
 
-    setDiscoveries(data.discoveries || [])
+    const current = Array.isArray(data)
+      ? data.find(item =>
+          String(item.npcId) === String(npc._id)
+        )
+      : null
+
+    setRelationship(current || null)
   }
 
   useEffect(() => {
     let cancelled = false
 
-    const initialize = async () => {
+    async function initialize() {
       setLoading(true)
       setError('')
+      setNotice('')
+      setPortraitFailed(false)
 
       try {
-        const [conversationResponse, worldResponse] =
-          await Promise.all([
-            fetch(
-              `/api/conversations/${gameSaveId}/${npc._id}`
-            ),
-            fetch(`/api/world/${gameSaveId}`)
-          ])
+        const responses = await Promise.all([
+          fetch(
+            `/api/conversations/${gameSaveId}/${npc._id}`
+          ),
+          fetch(`/api/world/${gameSaveId}`),
+          fetch(`/api/relationships/${gameSaveId}`)
+        ])
 
-        const [conversation, world] =
-          await Promise.all([
-            readResponse(conversationResponse),
-            readResponse(worldResponse)
-          ])
+        const [conversation, world, relationships] =
+          await Promise.all(
+            responses.map(readResponse)
+          )
 
         if (cancelled) return
 
@@ -449,11 +422,18 @@ function NPCChat({
         setQuests(conversation.quests || [])
         setDiscoveries(world.discoveries || [])
 
+        const current = Array.isArray(relationships)
+          ? relationships.find(item =>
+              String(item.npcId) === String(npc._id)
+            )
+          : null
+
+        setRelationship(current || null)
+
         setAiUnavailable(
-          conversation.aiStatus
-            ? !conversation.aiStatus.available
-            : false
+          conversation.aiStatus?.available === false
         )
+
       } catch (err) {
         if (!cancelled) {
           setError(err.message)
@@ -474,12 +454,27 @@ function NPCChat({
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({
-      behavior: 'smooth'
+      behavior: 'smooth',
+      block: 'end'
     })
-  }, [messages])
+  }, [messages, sending, generating])
+
+  useEffect(() => {
+    const handleKey = event => {
+      if (event.key === 'Escape' && !busy) {
+        onClose()
+      }
+    }
+
+    window.addEventListener('keydown', handleKey)
+
+    return () => {
+      window.removeEventListener('keydown', handleKey)
+    }
+  }, [busy, onClose])
 
   // =====================================
-  // SEND MESSAGE
+  // SEND DIALOGUE
   // =====================================
 
   const sendMessage = async text => {
@@ -487,9 +482,14 @@ function NPCChat({
 
     if (!message || busy) return
 
+    if (message.length > 1000) {
+      setError('Your message is too long.')
+      return
+    }
+
     setSending(true)
-    setError('')
     setNotice('')
+    setError('')
 
     try {
       const response = await fetch(
@@ -499,9 +499,7 @@ function NPCChat({
           headers: {
             'Content-Type': 'application/json'
           },
-          body: JSON.stringify({
-            message
-          })
+          body: JSON.stringify({ message })
         }
       )
 
@@ -509,50 +507,54 @@ function NPCChat({
 
       setMessages(data.messages || [])
       setQuests(data.quests || [])
-
       setInput('')
 
       setLastSource(data.source)
 
       setAiUnavailable(
-        data.aiUnavailable === true
+        data.aiUnavailable === true ||
+        data.source === 'fallback'
       )
 
-      if (
-        data.discoveredQuest?.status === 'discovered'
-      ) {
+      if (data.discoveredQuest) {
         setNotice(
-          `Quest discovered: ${data.discoveredQuest.title}`
+          `New quest discovered: ${data.discoveredQuest.title}`
         )
+
+        setQuestsOpen(true)
       }
+
     } catch (err) {
-      console.error(err)
       setError(err.message)
     } finally {
       setSending(false)
     }
   }
 
-  const handleSubmit = event => {
-    event.preventDefault()
-    sendMessage(input)
-  }
-
   // =====================================
-  // GENERATE ADVENTURE
+  // GENERATE AI ADVENTURE
   // =====================================
 
   const generateAdventure = async () => {
     if (busy) return
 
+    if (unfinishedGeneratedQuest) {
+      setQuestsOpen(true)
+
+      setNotice(
+        `You already have an unfinished adventure: ${unfinishedGeneratedQuest.title}`
+      )
+
+      return
+    }
+
     setGenerating(true)
-    setError('')
     setNotice('')
+    setError('')
 
     const topic =
       input.trim().slice(0, 350) ||
-      ADVENTURE_TOPICS[npc.name] ||
-      `Do you have another adventure for me, ${npc.name}?`
+      `${npc.name}, do you have another adventure or mystery I could investigate?`
 
     try {
       const response = await fetch(
@@ -571,14 +573,15 @@ function NPCChat({
       await loadConversation()
 
       setInput('')
+      setQuestsOpen(true)
 
       setNotice(
         data.reused
-          ? `You already have an unfinished adventure: ${data.quest.title}`
-          : `New AI adventure discovered: ${data.quest.title}`
+          ? `Unfinished adventure: ${data.quest.title}`
+          : `New adventure discovered: ${data.quest.title}`
       )
+
     } catch (err) {
-      console.error(err)
       setError(err.message)
     } finally {
       setGenerating(false)
@@ -592,7 +595,7 @@ function NPCChat({
   const acceptQuest = async quest => {
     if (busy) return
 
-    setAccepting(true)
+    setQuestActing(true)
     setError('')
     setNotice('')
 
@@ -608,63 +611,12 @@ function NPCChat({
 
       const data = await readResponse(response)
 
-      setQuests(current =>
-        current.map(item =>
-          item._id === data.quest._id
-            ? data.quest
-            : item
-        )
+      await loadConversation()
+
+      setNotice(
+        data.message || `Quest accepted: ${quest.title}`
       )
 
-      setNotice(data.message)
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setAccepting(false)
-    }
-  }
-
-  // =====================================
-  // GENERATED QUEST ACTIONS
-  // =====================================
-
-  const performGeneratedAction = async (
-    quest,
-    action
-  ) => {
-    if (busy) return
-
-    setQuestActing(true)
-    setError('')
-    setNotice('')
-
-    try {
-      const response = await fetch(
-        `/api/generatedquests/${gameSaveId}/${quest.questKey}/${action}`,
-        {
-          method: 'POST'
-        }
-      )
-
-      const data = await readResponse(response)
-
-      setQuests(current =>
-        current.map(item =>
-          item._id === data.quest._id
-            ? data.quest
-            : item
-        )
-      )
-
-      if (action === 'investigate') {
-        setNotice(
-          `Evidence discovered: ${data.evidence}`
-        )
-      } else {
-        setNotice(
-          `Quest completed! You earned ${data.quest.rewardTrust} trust with ${npc.name}.`
-        )
-      }
     } catch (err) {
       setError(err.message)
     } finally {
@@ -673,361 +625,609 @@ function NPCChat({
   }
 
   // =====================================
-  // RENDER
+  // REPORT GENERATED QUEST
+  // =====================================
+
+  const reportQuest = async quest => {
+    if (busy) return
+
+    setQuestActing(true)
+    setError('')
+    setNotice('')
+
+    try {
+      const response = await fetch(
+        `/api/generatedquests/${gameSaveId}/${quest.questKey}/report`,
+        {
+          method: 'POST'
+        }
+      )
+
+      const data = await readResponse(response)
+
+      await loadConversation()
+      await loadRelationship()
+
+      setNotice(
+        data.message || `Quest completed: ${quest.title}`
+      )
+
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setQuestActing(false)
+    }
+  }
+
+  const performMainAction = async () => {
+    if (busy || !canPerformMainAction) return
+
+    setQuestActing(true)
+
+    try {
+      await onQuestAction(mainAction.action)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setQuestActing(false)
+    }
+  }
+
+  // =====================================
+  // INTERFACE
   // =====================================
 
   return (
     <div
-      className="chat-overlay"
-      onClick={onClose}
+      className="rpg-chat-overlay"
+      onClick={() => {
+        if (!busy) onClose()
+      }}
     >
-      <div
-        className="chat-window"
+      <section
+        className="rpg-chat-window"
         role="dialog"
         aria-modal="true"
         aria-label={`Conversation with ${npc.name}`}
         onClick={event => event.stopPropagation()}
+        style={{
+          '--character-color':
+            character?.color || '#d8b76b'
+        }}
       >
 
-        {/* NPC HEADER */}
+        {/* CHARACTER PANEL */}
 
-        <div className="chat-header">
-          <div
-            className={`chat-avatar ${npc.name.toLowerCase()}`}
-          >
-            {npc.symbol}
+        <aside className="rpg-character-panel">
+
+          <div className="rpg-character-location">
+            ELDERMERE / {npc.location}
           </div>
 
-          <div className="chat-character">
+          <div className="rpg-character-portrait">
+
+            {character?.portrait && !portraitFailed ? (
+              <img
+                src={portraitUrl}
+                alt={`Portrait of ${npc.name}`}
+                onError={() => setPortraitFailed(true)}
+              />
+            ) : (
+              <span>{npc.symbol}</span>
+            )}
+
+            <div className="rpg-portrait-shading" />
+
+          </div>
+
+          <div className="rpg-character-identity">
             <h2>{npc.name}</h2>
-
-            <p>
-              {npc.title} • {npc.location}
-            </p>
+            <p>{npc.title}</p>
           </div>
 
-          <button
-            className="chat-close"
-            onClick={onClose}
-            aria-label="Close conversation"
-          >
-            ✕
-          </button>
-        </div>
+          {typeof trust === 'number' && (
+            <div className="rpg-relationship">
+              <div className="rpg-trust-heading">
+                <span>{getTrustLabel(trust)}</span>
+                <span>{trust}/100</span>
+              </div>
 
-        {/* AI STATUS */}
-
-        {aiUnavailable && (
-          <div
-            className="dialogue-ai-status busy"
-            role="status"
-          >
-            <span>⏳ AI Temporarily Busy</span>
-
-            <span>
-              Contextual dialogue is still available.
-            </span>
-          </div>
-        )}
-
-        {!aiUnavailable &&
-          lastSource === 'qwen' && (
-          <div className="dialogue-ai-status online">
-            <span>✦ AI Conversation Active</span>
-          </div>
-        )}
-
-        {/* MESSAGES */}
-
-        <div className="chat-messages">
-          {loading ? (
-            <p className="chat-notice">
-              Loading conversation...
-            </p>
-          ) : (
-            <>
-              {messages.length === 0 && (
-                <div className="chat-introduction">
-                  <span>{npc.symbol}</span>
-
-                  <h3>{npc.name}</h3>
-
-                  <p>{npc.description}</p>
-
-                  <div className="chat-greeting">
-                    "{npc.greeting}"
-                  </div>
-                </div>
-              )}
-
-              {messages.map((message, index) => (
+              <div
+                className="rpg-trust-track"
+                role="progressbar"
+                aria-label="Character trust"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={trust}
+              >
                 <div
-                  key={index}
-                  className={
-                    message.role === 'user'
-                      ? 'chat-message player-message'
-                      : 'chat-message npc-message'
-                  }
-                >
-                  <span className="message-author">
-                    {message.role === 'user'
-                      ? 'You'
-                      : npc.name}
-                  </span>
-
-                  <p>{message.content}</p>
-                </div>
-              ))}
-
-              {sending && (
-                <p className="chat-notice">
-                  {npc.name} is thinking...
-                </p>
-              )}
-
-              {generating && (
-                <p className="chat-notice">
-                  ✨ {npc.name} is preparing an adventure...
-                </p>
-              )}
-
-              <div ref={messagesEndRef} />
-            </>
+                  style={{
+                    width: `${Math.max(0, Math.min(100, trust))}%`
+                  }}
+                />
+              </div>
+            </div>
           )}
-        </div>
 
-        {/* FEEDBACK */}
-
-        {notice && (
-          <div
-            className="sidequest-notice"
-            role="status"
-          >
-            ✦ {notice}
-          </div>
-        )}
-
-        {error && (
-          <p
-            className="chat-error"
-            role="alert"
-          >
-            {error}
+          <p className="rpg-character-description">
+            {npc.description}
           </p>
-        )}
 
-        {/* QUESTS */}
-
-        {quests.length > 0 && (
-          <div className="sidequest-panel">
-            {quests.map(quest => {
-              const generated =
-                quest.origin === 'generated'
-
-              const investigated =
-                quest.objectives?.[1]?.completed
-
-              return (
-                <div
-                  key={quest._id}
-                  className="sidequest-offer"
-                >
-                  <div className="sidequest-heading">
-                    <span>
-                      {generated
-                        ? '✨ AI ADVENTURE'
-                        : '✦ SIDE QUEST'}
-                    </span>
-
-                    <span className="sidequest-status">
-                      {quest.status}
-                    </span>
-                  </div>
-
-                  <h3>{quest.title}</h3>
-
-                  <p>{quest.description}</p>
-
-                  {generated && (
-                    <p>
-                      📍 {quest.investigationLocation}
-                    </p>
-                  )}
-
-                  {quest.status === 'discovered' && (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => acceptQuest(quest)}
-                    >
-                      Accept Quest
-                    </button>
-                  )}
-
-                  {quest.status !== 'discovered' && (
-                    <div className="sidequest-objectives">
-                      {quest.objectives.map(
-                        (objective, index) => (
-                          <div key={index}>
-                            {objective.completed
-                              ? '✓'
-                              : '○'}
-                            {' '}
-                            {objective.description}
-                          </div>
-                        )
-                      )}
-                    </div>
-                  )}
-
-                  {generated &&
-                    quest.status === 'active' &&
-                    !investigated && (
-                      <p className="dialogue-quest-hint">
-                        Travel to {quest.investigationLocation}
-                        {' '}to investigate.
-                      </p>
-                    )}
-
-                  {generated &&
-                    quest.status === 'active' &&
-                    investigated && (
-                      <div className="generated-evidence">
-                        <strong>
-                          🔎 Discovered Evidence
-                        </strong>
-
-                        <p>{quest.evidence}</p>
-
-                        <p className="dialogue-hint">
-                          Tell {npc.name} what you discovered.
-                          Then complete the quest here or
-                          from the village.
-                        </p>
-
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() =>
-                            performGeneratedAction(
-                              quest,
-                              'report'
-                            )
-                          }
-                        >
-                          📜 Complete Quest
-                        </button>
-                      </div>
-                    )}
-                </div>
-              )
-            })}
+          <div className="rpg-character-footer">
+            <span>✦</span>
+            <p>
+              Your actions shape the way
+              Eldermere remembers you.
+            </p>
           </div>
-        )}
 
-        {/* DIALOGUE CHOICES */}
+        </aside>
 
-        {!loading && (
-          <div className="dialogue-choice-panel">
-            <div className="dialogue-choice-heading">
-              <span>
-                ✦ CHOOSE YOUR RESPONSE
-              </span>
+        {/* MAIN CONVERSATION */}
 
-              <span>
-                OR WRITE YOUR OWN
-              </span>
+        <div className="rpg-conversation">
+
+          <header className="rpg-dialogue-header">
+
+            <div>
+              <small>CHARACTER ENCOUNTER</small>
+              <h3>Speaking with {npc.name}</h3>
             </div>
 
-            <div className="dialogue-choice-grid">
-              {choices.map((choice, index) => (
-                <button
-                  key={`${choice.label}-${index}`}
-                  type="button"
-                  className={
-                    choice.special
-                      ? 'dialogue-choice special'
-                      : 'dialogue-choice'
-                  }
-                  disabled={busy}
-                  onClick={() =>
-                    sendMessage(choice.text)
-                  }
-                >
-                  <span className="dialogue-choice-icon">
-                    {choice.icon}
-                  </span>
+            <div className="rpg-header-actions">
 
-                  <span className="dialogue-choice-label">
-                    {choice.label}
-                  </span>
+              <button
+                type="button"
+                className="rpg-journal-toggle"
+                aria-expanded={questsOpen}
+                onClick={() =>
+                  setQuestsOpen(current => !current)
+                }
+              >
+                Journal
+                <span>
+                  {activeQuestCount}
+                </span>
+              </button>
 
-                  <span className="dialogue-choice-arrow">
-                    →
-                  </span>
-                </button>
-              ))}
+              <button
+                type="button"
+                className="rpg-close"
+                disabled={busy}
+                onClick={onClose}
+                aria-label="Leave conversation"
+              >
+                ✕
+              </button>
+
             </div>
-          </div>
-        )}
 
-        {/* QUEST ACTIONS */}
+          </header>
 
-        <div className="dialogue-actions">
-          <button
-            type="button"
-            className="dialogue-adventure-button"
-            disabled={busy}
-            onClick={generateAdventure}
-          >
-            {generating
-              ? '✨ Creating Adventure...'
-              : '✨ Request New AI Adventure'}
-          </button>
+          {/* AI AVAILABILITY */}
 
-          {canInteract && (
-            <button
-              type="button"
-              className="dialogue-mainquest-button"
-              disabled={busy}
-              onClick={() =>
-                onQuestAction(mainQuestAction.action)
-              }
+          {aiUnavailable && (
+            <div
+              className="rpg-ai-status"
+              role="status"
             >
-              {mainQuestAction.label}
-            </button>
+              <span className="rpg-status-dot busy" />
+              AI temporarily unavailable · Local dialogue active
+            </div>
           )}
+
+          {!aiUnavailable && lastSource === 'qwen' && (
+            <div className="rpg-ai-status">
+              <span className="rpg-status-dot" />
+              AI dialogue active
+            </div>
+          )}
+
+          {/* SCROLLING CONVERSATION */}
+
+          <div
+            className="rpg-message-history"
+            role="log"
+            aria-live="polite"
+          >
+
+            {loading ? (
+              <div className="rpg-empty-dialogue">
+                Loading conversation...
+              </div>
+            ) : (
+              <>
+
+                {messages.length === 0 && (
+                  <div className="rpg-introduction">
+
+                    <span className="rpg-intro-emblem">
+                      ✦
+                    </span>
+
+                    <p className="rpg-stage-direction">
+                      {character?.activity}
+                    </p>
+
+                    <h3>{npc.name}</h3>
+
+                    <DialogueText
+                      content={npc.greeting}
+                    />
+
+                  </div>
+                )}
+
+                {messages.map((message, index) => (
+                  <article
+                    key={index}
+                    className={[
+                      'rpg-message',
+                      message.role === 'user'
+                        ? 'player'
+                        : 'character'
+                    ].join(' ')}
+                  >
+
+                    <div className="rpg-message-author">
+                      {message.role === 'user'
+                        ? 'YOU'
+                        : npc.name.toUpperCase()}
+                    </div>
+
+                    <DialogueText
+                      content={message.content}
+                    />
+
+                  </article>
+                ))}
+
+                {sending && (
+                  <div className="rpg-thinking">
+                    <span />
+                    <span />
+                    <span />
+
+                    <p>
+                      {npc.name} considers your words...
+                    </p>
+                  </div>
+                )}
+
+                {generating && (
+                  <div className="rpg-thinking">
+                    <span />
+                    <span />
+                    <span />
+
+                    <p>
+                      {npc.name} is preparing a new adventure...
+                    </p>
+                  </div>
+                )}
+
+                <div ref={messagesEndRef} />
+
+              </>
+            )}
+
+          </div>
+
+          {/* QUEST NOTIFICATIONS */}
+
+          {notice && (
+            <div className="rpg-notice" role="status">
+              <span>✦ {notice}</span>
+
+              <button
+                type="button"
+                onClick={() => setNotice('')}
+                aria-label="Dismiss notification"
+              >
+                ✕
+              </button>
+            </div>
+          )}
+
+          {error && (
+            <div className="rpg-error" role="alert">
+              <span>{error}</span>
+
+              <button
+                type="button"
+                onClick={() => setError('')}
+                aria-label="Dismiss error"
+              >
+                ✕
+              </button>
+            </div>
+          )}
+
+          {/* RESPONSE OPTIONS */}
+
+          {!loading && (
+            <div className="rpg-response-panel">
+
+              <div className="rpg-response-heading">
+                <span>HOW DO YOU RESPOND?</span>
+                <small>Select or speak freely</small>
+              </div>
+
+              <div className="rpg-choice-grid">
+                {choices.map((choice, index) => (
+                  <button
+                    key={choice.text}
+                    type="button"
+                    disabled={busy}
+                    className={[
+                      'rpg-choice',
+                      choice.special ? 'special' : ''
+                    ].join(' ')}
+                    onClick={() =>
+                      sendMessage(choice.text)
+                    }
+                  >
+                    <span className="rpg-choice-number">
+                      {index + 1}
+                    </span>
+
+                    <span className="rpg-choice-text">
+                      {choice.text}
+                    </span>
+
+                    <span className="rpg-choice-arrow">
+                      ›
+                    </span>
+
+                  </button>
+                ))}
+              </div>
+
+              {/* QUEST ACTIONS */}
+
+              <div className="rpg-action-row">
+
+                <button
+                  type="button"
+                  className="rpg-adventure-button"
+                  disabled={busy}
+                  onClick={generateAdventure}
+                >
+                  {generating
+                    ? 'Preparing adventure...'
+                    : unfinishedGeneratedQuest
+                    ? 'View Current Adventure'
+                    : '✦ Ask for an Adventure'}
+                </button>
+
+                {canPerformMainAction && (
+                  <button
+                    type="button"
+                    className="rpg-mainquest-button"
+                    disabled={busy}
+                    onClick={performMainAction}
+                  >
+                    {mainAction.label}
+                  </button>
+                )}
+
+              </div>
+
+            </div>
+          )}
+
+          {/* CUSTOM RESPONSE */}
+
+          <form
+            className="rpg-input-area"
+            onSubmit={event => {
+              event.preventDefault()
+              sendMessage(input)
+            }}
+          >
+            <input
+              type="text"
+              value={input}
+              onChange={event =>
+                setInput(event.target.value)
+              }
+              placeholder={`Speak to ${npc.name} in your own words...`}
+              aria-label="Your response"
+              maxLength={1000}
+              disabled={busy}
+            />
+
+            <button
+              type="submit"
+              disabled={busy || !input.trim()}
+            >
+              {sending ? '...' : 'Speak →'}
+            </button>
+
+          </form>
+
+          {/* COLLAPSIBLE QUEST DRAWER */}
+
+          {questsOpen && (
+            <div
+              className="rpg-quest-drawer"
+              aria-label="Character quests"
+            >
+
+              <header className="rpg-drawer-header">
+                <div>
+                  <small>ADVENTURER'S JOURNAL</small>
+                  <h3>{npc.name}'s Quests</h3>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setQuestsOpen(false)}
+                  aria-label="Close quest drawer"
+                >
+                  ✕
+                </button>
+              </header>
+
+              <div className="rpg-drawer-summary">
+                {activeQuestCount} unfinished ·
+                {' '}{completedQuestCount} completed
+              </div>
+
+              <div className="rpg-drawer-content">
+
+                {quests.length === 0 && (
+                  <p className="rpg-drawer-empty">
+                    No adventures discovered with
+                    {' '}{npc.name} yet.
+                  </p>
+                )}
+
+                {[...quests]
+                  .sort(
+                    (a, b) =>
+                      Number(a.status === 'completed') -
+                      Number(b.status === 'completed')
+                  )
+                  .map(quest => {
+                    const generated =
+                      quest.origin === 'generated'
+
+                    const investigated =
+                      quest.objectives?.[1]?.completed
+
+                    return (
+                      <details
+                        key={`${quest._id}-${quest.status}`}
+                        className={`rpg-quest-card ${quest.status}`}
+                        open={
+                          quest.status !== 'completed'
+                            ? true
+                            : undefined
+                        }
+                      >
+
+                        <summary>
+                          <div>
+                            <small>
+                              {generated
+                                ? 'AI ADVENTURE'
+                                : 'SIDE QUEST'}
+                            </small>
+
+                            <h4>{quest.title}</h4>
+                          </div>
+
+                          <span className="rpg-quest-status">
+                            {quest.status}
+                          </span>
+                        </summary>
+
+                        <div className="rpg-quest-details">
+
+                          <p>{quest.description}</p>
+
+                          {generated && (
+                            <p className="rpg-quest-location">
+                              Location:
+                              {' '}{quest.investigationLocation}
+                            </p>
+                          )}
+
+                          {quest.objectives?.map(
+                            (objective, index) => (
+                              <div
+                                key={index}
+                                className={[
+                                  'rpg-quest-objective',
+                                  objective.completed
+                                    ? 'complete'
+                                    : ''
+                                ].join(' ')}
+                              >
+                                <span>
+                                  {objective.completed
+                                    ? '✓'
+                                    : '○'}
+                                </span>
+
+                                <span>
+                                  {objective.description}
+                                </span>
+                              </div>
+                            )
+                          )}
+
+                          {quest.status === 'discovered' && (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => acceptQuest(quest)}
+                            >
+                              Accept Quest
+                            </button>
+                          )}
+
+                          {generated &&
+                            quest.status === 'active' &&
+                            !investigated && (
+                              <p className="rpg-quest-hint">
+                                Travel to
+                                {' '}{quest.investigationLocation}
+                                {' '}to investigate.
+                              </p>
+                            )}
+
+                          {generated &&
+                            quest.status === 'active' &&
+                            investigated && (
+                              <div className="rpg-evidence">
+
+                                <strong>Discovered Evidence</strong>
+
+                                <p>{quest.evidence}</p>
+
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => {
+                                    setQuestsOpen(false)
+
+                                    sendMessage(
+                                      `${npc.name}, I discovered this evidence: ${quest.evidence} What do you think it means?`
+                                    )
+                                  }}
+                                >
+                                  Discuss Evidence
+                                </button>
+
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() =>
+                                    reportQuest(quest)
+                                  }
+                                >
+                                  Complete Quest
+                                </button>
+
+                              </div>
+                            )}
+
+                        </div>
+
+                      </details>
+                    )
+                  })}
+
+              </div>
+
+            </div>
+          )}
+
         </div>
 
-        {/* FREEFORM INPUT */}
-
-        <form
-          className="chat-input-area"
-          onSubmit={event => {
-            event.preventDefault()
-            sendMessage(input)
-          }}
-        >
-          <input
-            type="text"
-            placeholder="Or write your own response..."
-            value={input}
-            onChange={event =>
-              setInput(event.target.value)
-            }
-            maxLength={1000}
-            disabled={busy}
-          />
-
-          <button
-            type="submit"
-            disabled={!input.trim() || busy}
-          >
-            {sending ? '...' : 'Send ➤'}
-          </button>
-        </form>
-
-      </div>
+      </section>
     </div>
   )
 }

@@ -744,9 +744,15 @@ function Village({
                     className="cinematic-npc-card"
                     onClick={() => setSelectedNPC(npc)}
                   >
-                    <span className="cinematic-npc-avatar">
-                      {npc.symbol}
-                    </span>
+                    <span
+                      className="cinematic-npc-avatar"
+                      style={{
+                        backgroundImage:
+                          `url("${import.meta.env.BASE_URL}artwork/characters/${npc.name.toLowerCase()}.webp")`
+                      }}
+                      role="img"
+                      aria-label={`Portrait of ${npc.name}`}
+                    />
 
                     <div>
                       <strong>{npc.name}</strong>

@@ -1,58 +1,151 @@
-
 import { useEffect, useState } from 'react'
 import Village from './pages/Village'
 import './App.css'
 
+const SAVE_KEY = 'livingWorldsSaveId'
+
+async function readResponse(response) {
+  const data = await response.json()
+
+  if (!response.ok) {
+    throw new Error(data.error || 'Request failed.')
+  }
+
+  return data
+}
+
 function App() {
-  // Player information
   const [playerName, setPlayerName] = useState('')
-  const [showNewGame, setShowNewGame] = useState(false)
+  const [menuScreen, setMenuScreen] = useState('main')
 
-  // Backend connection
-  const [serverStatus, setServerStatus] = useState('Connecting...')
+  const [serverStatus, setServerStatus] =
+    useState('Connecting')
 
-  // Game save information
   const [gameSave, setGameSave] = useState(null)
-  const [hasSavedGame, setHasSavedGame] = useState(
-    Boolean(localStorage.getItem('livingWorldsSaveId'))
+  const [savedAdventure, setSavedAdventure] = useState(null)
+
+  const [saveId, setSaveId] = useState(
+    () => localStorage.getItem(SAVE_KEY)
   )
 
-  // Loading and error states
   const [loading, setLoading] = useState(false)
+  const [previewLoading, setPreviewLoading] = useState(false)
   const [error, setError] = useState('')
 
-  // Check backend and MongoDB connection
+  const backgroundUrl =
+    `${import.meta.env.BASE_URL}artwork/main-menu.webp`
+
+  const serverOnline = serverStatus === 'Online'
+
+  // =====================================
+  // BACKEND HEALTH CHECK
+  // =====================================
+
   useEffect(() => {
-    const checkServer = async () => {
+    let cancelled = false
+
+    async function checkServer() {
       try {
         const response = await fetch('/api/health')
+        const data = await readResponse(response)
 
-        if (!response.ok) {
-          throw new Error('Server unavailable')
-        }
+        if (cancelled) return
 
-        const data = await response.json()
-
-        if (data.status === 'ok' && data.database === 'connected') {
-          setServerStatus('Online')
-          console.log('Living Worlds backend connected!')
-        } else {
+        setServerStatus(
+          data.status === 'ok' &&
+          data.database === 'connected'
+            ? 'Online'
+            : 'Offline'
+        )
+      } catch {
+        if (!cancelled) {
           setServerStatus('Offline')
         }
-      } catch (error) {
-        console.error('Backend connection failed:', error)
-        setServerStatus('Offline')
       }
     }
 
     checkServer()
+
+    const timer = setInterval(checkServer, 30000)
+
+    return () => {
+      cancelled = true
+      clearInterval(timer)
+    }
   }, [])
 
-  // Create a new adventure in MongoDB
-  const startAdventure = async (e) => {
-    e.preventDefault()
+  // =====================================
+  // LOAD SAVED ADVENTURE PREVIEW
+  // =====================================
 
-    if (!playerName.trim()) return
+  useEffect(() => {
+    if (gameSave || !serverOnline) return
+
+    if (!saveId) {
+      setSavedAdventure(null)
+      return
+    }
+
+    let cancelled = false
+
+    async function loadPreview() {
+      setPreviewLoading(true)
+
+      try {
+        const response = await fetch(
+          `/api/saves/${saveId}`
+        )
+
+        if (cancelled) return
+
+        if (response.status === 404) {
+          localStorage.removeItem(SAVE_KEY)
+          setSaveId(null)
+          setSavedAdventure(null)
+          return
+        }
+
+        const data = await readResponse(response)
+
+        if (!cancelled) {
+          setSavedAdventure(data)
+        }
+      } catch {
+        if (!cancelled) {
+          setSavedAdventure(null)
+        }
+      } finally {
+        if (!cancelled) {
+          setPreviewLoading(false)
+        }
+      }
+    }
+
+    loadPreview()
+
+    return () => {
+      cancelled = true
+    }
+  }, [saveId, gameSave, serverOnline])
+
+  // =====================================
+  // CREATE NEW ADVENTURE
+  // =====================================
+
+  const startAdventure = async event => {
+    event.preventDefault()
+
+    const name = playerName.trim()
+
+    if (!name || loading || !serverOnline) return
+
+    if (saveId) {
+      const confirmed = window.confirm(
+        'Starting a new adventure will replace the adventure remembered by this browser. Your previous save will remain in the database. Continue?'
+      )
+
+      if (!confirmed) return
+    }
 
     setLoading(true)
     setError('')
@@ -60,79 +153,137 @@ function App() {
     try {
       const response = await fetch('/api/saves', {
         method: 'POST',
+
         headers: {
           'Content-Type': 'application/json'
         },
+
         body: JSON.stringify({
-          playerName: playerName.trim()
+          playerName: name
         })
       })
 
-      if (!response.ok) {
-        throw new Error('Failed to create adventure')
-      }
+      const data = await readResponse(response)
 
-      const data = await response.json()
+      localStorage.setItem(SAVE_KEY, data._id)
 
-      // Remember the saved game's ID
-      localStorage.setItem('livingWorldsSaveId', data._id)
-
+      setSaveId(data._id)
+      setSavedAdventure(data)
       setGameSave(data)
-      setHasSavedGame(true)
-      setShowNewGame(false)
-
-      console.log('Adventure created:', data)
-    } catch (error) {
-      console.error('Create adventure error:', error)
-      setError('Could not create your adventure. Please try again.')
+      setMenuScreen('main')
+      setPlayerName('')
+    } catch (err) {
+      setError(
+        err.message || 'Could not create your adventure.'
+      )
     } finally {
       setLoading(false)
     }
   }
 
-  // Continue an existing MongoDB adventure
-  const continueAdventure = async () => {
-    const saveId = localStorage.getItem('livingWorldsSaveId')
+  // =====================================
+  // CONTINUE ADVENTURE
+  // =====================================
 
-    if (!saveId) {
-      setError('No saved adventure was found.')
-      return
-    }
+  const continueAdventure = async () => {
+    if (!saveId || loading || !serverOnline) return
 
     setLoading(true)
     setError('')
 
     try {
-      const response = await fetch(`/api/saves/${saveId}`)
+      const response = await fetch(
+        `/api/saves/${saveId}`
+      )
 
-      if (!response.ok) {
-        throw new Error('Failed to load adventure')
+      if (response.status === 404) {
+        localStorage.removeItem(SAVE_KEY)
+
+        setSaveId(null)
+        setSavedAdventure(null)
+
+        throw new Error(
+          'This adventure no longer exists.'
+        )
       }
 
-      const data = await response.json()
+      const data = await readResponse(response)
 
       setGameSave(data)
-      console.log('Adventure loaded:', data)
-    } catch (error) {
-      console.error('Load adventure error:', error)
-      setError('Could not load your saved adventure.')
+      setSavedAdventure(data)
+    } catch (err) {
+      setError(
+        err.message || 'Could not load your adventure.'
+      )
     } finally {
       setLoading(false)
     }
   }
 
-  // Return to the main menu without deleting the game
+  // =====================================
+  // DELETE ADVENTURE
+  // =====================================
+
+  const deleteAdventure = async () => {
+    if (!saveId || loading || !serverOnline) return
+
+    const confirmed = window.confirm(
+      `Permanently delete ${
+        savedAdventure?.playerName || 'your saved'
+      } adventure? This cannot be undone.`
+    )
+
+    if (!confirmed) return
+
+    setLoading(true)
+    setError('')
+
+    try {
+      const response = await fetch(
+        `/api/saves/${saveId}`,
+        {
+          method: 'DELETE'
+        }
+      )
+
+      if (!response.ok && response.status !== 404) {
+        throw new Error(
+          'Could not delete your adventure.'
+        )
+      }
+
+      localStorage.removeItem(SAVE_KEY)
+
+      setSaveId(null)
+      setSavedAdventure(null)
+      setMenuScreen('main')
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  // =====================================
+  // RETURN TO MAIN MENU
+  // =====================================
+
   const returnToMenu = () => {
     setGameSave(null)
-    setShowNewGame(false)
+    setMenuScreen('main')
+    setPlayerName('')
     setError('')
   }
 
-  // Display the Village when an adventure is active
+  // =====================================
+  // ACTIVE GAME
+  // =====================================
+
   if (gameSave) {
     return (
       <div className="app">
         <Village
+          key={gameSave._id}
           gameSave={gameSave}
           onReturnToMenu={returnToMenu}
         />
@@ -140,134 +291,453 @@ function App() {
     )
   }
 
-  // Display the main menu
+  // =====================================
+  // SAVED ADVENTURE DETAILS
+  // =====================================
+
+  const savedLocation =
+    savedAdventure?.location === 'village'
+      ? 'Village Square'
+      : savedAdventure?.location || 'Village Square'
+
+  const savedQuestStatus =
+    savedAdventure?.questStatus === 'completed'
+      ? 'Main quest completed'
+      : savedAdventure?.questStatus === 'active'
+      ? 'Adventure in progress'
+      : 'A new journey'
+
+  const discoveryCount =
+    savedAdventure?.discoveries?.length || 0
+
+  const inventoryCount =
+    savedAdventure?.inventory?.length || 0
+
+  const lastPlayed = savedAdventure?.updatedAt
+    ? new Date(
+        savedAdventure.updatedAt
+      ).toLocaleDateString(undefined, {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric'
+      })
+    : null
+
+  // =====================================
+  // CINEMATIC MAIN MENU
+  // =====================================
+
   return (
-    <div className="app">
+    <div className="lw-menu">
 
-      {/* Navigation Bar */}
-      <header className="navbar">
-        <div className="logo">⚔ Living Worlds</div>
+      {/* BACKGROUND ARTWORK */}
 
-        <div className="header-right">
-          <span className="version">The Talking Village</span>
+      <div
+        className="lw-menu-background"
+        style={{
+          backgroundImage: `url("${backgroundUrl}")`
+        }}
+      />
 
-          <span className="server-status">
-            <span
-              className={
-                serverStatus === 'Online'
-                  ? 'status-dot online'
-                  : 'status-dot offline'
-              }
-            />
-            Server: {serverStatus}
+      <div className="lw-menu-vignette" />
+
+      <div className="lw-menu-grain" />
+
+      {/* AMBIENT PARTICLES */}
+
+      <div
+        className="lw-menu-particles"
+        aria-hidden="true"
+      >
+        {Array.from({ length: 18 }, (_, index) => (
+          <span
+            key={index}
+            style={{
+              left: `${(index * 19 + 5) % 100}%`,
+              top: `${35 + (index * 13) % 65}%`,
+              animationDelay: `${index * 0.9}s`,
+              animationDuration:
+                `${12 + index % 7}s`
+            }}
+          />
+        ))}
+      </div>
+
+      {/* TOP BAR */}
+
+      <header className="lw-menu-header">
+
+        <div className="lw-menu-brand">
+          <span className="lw-brand-mark">✦</span>
+
+          <span>LIVING WORLDS</span>
+        </div>
+
+        <div
+          className="lw-server-status"
+          role="status"
+        >
+          <span
+            className={
+              `lw-server-dot ${serverStatus.toLowerCase()}`
+            }
+          />
+
+          <span>
+            {serverStatus === 'Online'
+              ? 'World Online'
+              : serverStatus === 'Offline'
+              ? 'World Offline'
+              : 'Connecting to World'}
           </span>
         </div>
+
       </header>
 
-      {/* Main Menu */}
-      <main className="main-menu">
-        <div className="menu-content">
+      {/* MAIN CONTENT */}
 
-          <p className="eyebrow">
-            AN AI-POWERED FANTASY ADVENTURE
-          </p>
+      <main className="lw-menu-main">
 
-          <h1>
-            LIVING <span>WORLDS</span>
-          </h1>
+        <section className="lw-menu-content">
 
-          <h2>The Talking Village</h2>
+          {/* GAME TITLE */}
 
-          <div className="ornament">
-            ✦ ─────── ✦ ─────── ✦
+          <div className="lw-title-block">
+
+            <p className="lw-menu-eyebrow">
+              AN AI-POWERED FANTASY ADVENTURE
+            </p>
+
+            <div
+              className="lw-title-emblem"
+              aria-hidden="true"
+            >
+              ✧
+            </div>
+
+            <h1>
+              LIVING
+              <span>WORLDS</span>
+            </h1>
+
+            <h2>The Talking Village</h2>
+
+            <div
+              className="lw-title-ornament"
+              aria-hidden="true"
+            >
+              <span />
+              ✦
+              <span />
+            </div>
+
+            <p className="lw-menu-description">
+              Beyond the mist lies a village filled
+              with forgotten legends, hidden mysteries,
+              and characters who remember your story.
+            </p>
+
+            <p className="lw-menu-tagline">
+              Every conversation matters.
+              Every discovery leaves a mark.
+            </p>
+
           </div>
 
-          <p className="description">
-            Beyond the mist lies a village filled with secrets,
-            forgotten legends, and characters who remember your story.
-            Every conversation shapes your adventure.
-          </p>
+          {/* MAIN MENU OPTIONS */}
 
-          {!showNewGame ? (
-            <div className="menu-buttons">
+          {menuScreen === 'main' && (
+            <div className="lw-menu-options">
 
-              {/* Start New Game */}
               <button
-                className="primary-button"
+                type="button"
+                className="lw-menu-button primary"
+                disabled={!serverOnline || loading}
                 onClick={() => {
                   setError('')
-                  setShowNewGame(true)
+                  setMenuScreen('new')
                 }}
               >
-                ⚔ Begin Adventure
+                <span className="lw-button-icon">
+                  ✦
+                </span>
+
+                <span className="lw-button-text">
+                  <strong>Begin Adventure</strong>
+
+                  <small>
+                    Write a new story in Eldermere
+                  </small>
+                </span>
+
+                <span className="lw-button-arrow">
+                  ›
+                </span>
               </button>
 
-              {/* Continue Existing Game */}
               <button
-                className="secondary-button"
-                onClick={continueAdventure}
-                disabled={!hasSavedGame || loading}
+                type="button"
+                className="lw-menu-button secondary"
+                disabled={
+                  !saveId ||
+                  loading ||
+                  !serverOnline
+                }
+                onClick={() => {
+                  setError('')
+                  setMenuScreen('continue')
+                }}
               >
-                {loading ? 'Loading...' : 'Continue Adventure'}
+                <span className="lw-button-icon">
+                  ◈
+                </span>
+
+                <span className="lw-button-text">
+                  <strong>Continue Adventure</strong>
+
+                  <small>
+                    {saveId
+                      ? 'Return to your saved journey'
+                      : 'No saved adventure found'}
+                  </small>
+                </span>
+
+                <span className="lw-button-arrow">
+                  ›
+                </span>
               </button>
 
             </div>
-          ) : (
+          )}
 
-            /* Character Creation */
+          {/* NEW ADVENTURE */}
+
+          {menuScreen === 'new' && (
             <form
-              className="new-game"
+              className="lw-menu-panel"
               onSubmit={startAdventure}
             >
-              <h3>Create Your Character</h3>
+
+              <p className="lw-panel-eyebrow">
+                CHAPTER ONE
+              </p>
+
+              <h3>A New Beginning</h3>
+
+              <p className="lw-panel-description">
+                Every legend begins somewhere.
+                What name will the people of Eldermere
+                remember?
+              </p>
+
+              <label
+                className="lw-input-label"
+                htmlFor="adventurer-name"
+              >
+                ADVENTURER NAME
+              </label>
 
               <input
+                id="adventurer-name"
+                className="lw-name-input"
                 type="text"
-                placeholder="Enter your character name"
+                placeholder="Enter your name..."
                 value={playerName}
-                onChange={(e) => setPlayerName(e.target.value)}
+                onChange={event =>
+                  setPlayerName(event.target.value)
+                }
                 maxLength={30}
                 required
+                autoFocus
                 disabled={loading}
               />
 
               <button
-                className="primary-button"
+                className="lw-panel-primary"
                 type="submit"
-                disabled={loading}
+                disabled={
+                  loading ||
+                  !playerName.trim() ||
+                  !serverOnline
+                }
               >
-                {loading ? 'Creating Adventure...' : 'Enter the Village'}
+                {loading
+                  ? 'Preparing your adventure...'
+                  : 'Enter Eldermere →'}
               </button>
 
               <button
-                className="back-button"
+                className="lw-panel-back"
                 type="button"
-                onClick={() => setShowNewGame(false)}
+                disabled={loading}
+                onClick={() => {
+                  setMenuScreen('main')
+                  setError('')
+                }}
               >
-                ← Back
+                ← Return to Main Menu
               </button>
+
             </form>
           )}
 
-          {/* Error Messages */}
-          {error && (
-            <p className="error-message">
-              {error}
-            </p>
+          {/* CONTINUE ADVENTURE */}
+
+          {menuScreen === 'continue' && (
+            <section className="lw-menu-panel">
+
+              <p className="lw-panel-eyebrow">
+                YOUR STORY AWAITS
+              </p>
+
+              <h3>Continue Your Journey</h3>
+
+              {previewLoading ? (
+                <p className="lw-panel-description">
+                  Reading your adventure journal...
+                </p>
+              ) : savedAdventure ? (
+                <div className="lw-save-card">
+
+                  <div className="lw-save-heading">
+
+                    <span className="lw-save-emblem">
+                      ⚔
+                    </span>
+
+                    <div>
+                      <h4>
+                        {savedAdventure.playerName}
+                      </h4>
+
+                      <p>{savedQuestStatus}</p>
+                    </div>
+
+                  </div>
+
+                  <div className="lw-save-location">
+                    <span>CURRENT LOCATION</span>
+
+                    <strong>
+                      {savedLocation}
+                    </strong>
+                  </div>
+
+                  <div className="lw-save-stats">
+
+                    <div>
+                      <strong>{discoveryCount}</strong>
+                      <small>Discoveries</small>
+                    </div>
+
+                    <div>
+                      <strong>{inventoryCount}</strong>
+                      <small>Inventory Items</small>
+                    </div>
+
+                  </div>
+
+                  {lastPlayed && (
+                    <p className="lw-last-played">
+                      Last played: {lastPlayed}
+                    </p>
+                  )}
+
+                </div>
+              ) : (
+                <p className="lw-panel-description">
+                  {saveId
+                    ? 'A saved adventure is remembered by this browser.'
+                    : 'No saved adventure is available.'}
+                </p>
+              )}
+
+              <button
+                type="button"
+                className="lw-panel-primary"
+                disabled={
+                  !saveId ||
+                  loading ||
+                  !serverOnline
+                }
+                onClick={continueAdventure}
+              >
+                {loading
+                  ? 'Returning to Eldermere...'
+                  : 'Resume Adventure →'}
+              </button>
+
+              {saveId && (
+                <button
+                  type="button"
+                  className="lw-delete-button"
+                  disabled={loading || !serverOnline}
+                  onClick={deleteAdventure}
+                >
+                  Delete Saved Adventure
+                </button>
+              )}
+
+              <button
+                type="button"
+                className="lw-panel-back"
+                disabled={loading}
+                onClick={() => {
+                  setMenuScreen('main')
+                  setError('')
+                }}
+              >
+                ← Return to Main Menu
+              </button>
+
+            </section>
           )}
 
-        </div>
+          {/* ERROR AND SERVER FEEDBACK */}
+
+          {error && (
+            <div
+              className="lw-menu-error"
+              role="alert"
+            >
+              {error}
+            </div>
+          )}
+
+          {serverStatus === 'Offline' && (
+            <div
+              className="lw-menu-error"
+              role="status"
+            >
+              Eldermere is currently unreachable.
+              Check that the game server is running.
+            </div>
+          )}
+
+        </section>
+
       </main>
 
-      {/* Footer */}
-      <footer>
+      {/* FOOTER */}
+
+      <footer className="lw-menu-footer">
+
+        <div className="lw-footer-theme">
+          <span>EXPLORE</span>
+          <span>✦</span>
+          <span>DISCOVER</span>
+          <span>✦</span>
+          <span>REMEMBER</span>
+        </div>
+
         <p>
-          Every character has a story. What will yours become?
+          CS333 Final Project · Sebastian Echeverria
         </p>
 
-        <span>
-          CS333 Final Project • Sebastian Echeverria
+        <span className="lw-release-version">
+          Version 1.0
         </span>
+
       </footer>
 
     </div>

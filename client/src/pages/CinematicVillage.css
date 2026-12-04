@@ -1031,3 +1031,105 @@
       transition: none !important;
     }
   }
+/* ==========================================
+   FINAL VISUAL POLISH
+   ========================================== */
+
+.cinematic-npc-card {
+  position: relative;
+  min-height: 120px;
+  overflow: hidden;
+  background: linear-gradient(
+    110deg,
+    #293d2c,
+    #17271d
+  );
+}
+
+.cinematic-npc-avatar {
+  width: 78px;
+  height: 92px;
+  border-radius: 7px;
+  border: 1px solid #a58b53;
+  background-size: cover;
+  background-position: center;
+  overflow: hidden;
+}
+
+.cinematic-npc-card strong {
+  font-size: 20px;
+}
+
+.cinematic-npc-card small {
+  font-size: 13px;
+}
+
+.cinematic-npc-arrow {
+  font-size: 13px;
+}
+
+.cinematic-interest h3 {
+  font-size: 17px;
+}
+
+.cinematic-interest p {
+  font-size: 14px;
+}
+
+.cinematic-interest button {
+  font-size: 13px;
+}
+
+.cinematic-location-text {
+  font-size: 14px;
+}
+
+.cinematic-location {
+  min-height: 58px;
+}
+
+.cinematic-nav-footer {
+  font-size: 12px;
+}
+
+.cinematic-section-heading h2 {
+  font-size: 25px;
+}
+
+.cinematic-npc-grid:has(
+  .cinematic-npc-card:only-child
+) {
+  grid-template-columns: minmax(0, 550px);
+}
+
+/* CINEMATIC LOCATION ARTWORK */
+
+.cinematic-main .living-atmosphere,
+.cinematic-main .atmosphere-content {
+  min-height: 500px;
+}
+
+.cinematic-main .atmosphere-main h2 {
+  font-size: clamp(32px, 4.2vw, 60px);
+}
+
+@media (max-width: 760px) {
+  .cinematic-npc-avatar {
+    width: 58px;
+    height: 72px;
+  }
+
+  .cinematic-location-text {
+    font-size: 11px;
+  }
+
+  .cinematic-main .living-atmosphere,
+  .cinematic-main .atmosphere-content {
+    min-height: 420px;
+  }
+
+  .cinematic-main .atmosphere-main h2 {
+    font-size: clamp(28px, 7vw, 42px);
+  }
+}
+
